@@ -223,3 +223,11 @@ Facts below were measured in play, not assumed. Numbers are from one run; treat 
 - Max trust 30 -> 40: pressed btnIncreaseMaxTrust (91,118 honor, honor 97,157 after a Threnody), bought 7 of 10 points (77,852 ... 100,977 Yomi each, +3,700 per point), Yomi 640k -> 15k.
   Allocation of the 7 (clips per probe, measured): Nav 5 -> 8: x1.61 (linear); Speed 6 -> 8, Nav 9, Haz 5: x1.50. Now 37/37: Speed 8, Nav 9, Rep 8, Haz 5, Combat 6, Wire 1 (swing).
 - Exploration finally shows 1.0e-11 % (was 0.000000000000 for hours), growing ~1.4e-13 %/s, roughly doubling per minute. Honor/s: battles ~45/s; creativity (910/s) buys a Threnody of 10,000 honor per 130-150k creativity (~70/s).
+
+## Yomi is now the bottleneck: plan to win tournaments
+- Rates measured: creativity 1,625/s at 964 Processors (1.69 per Processor), honor +70/s, Yomi only ~500/s average. Threnody costs ~150k creativity AND ~60k Yomi; Probe Trust costs ~105k Yomi and rises 3.7k per point.
+  So creativity per Yomi needed (~2.5) is already met: more Processors alone add little; Yomi limits.
+- Tournament bonus by placing (Strategic Attachment): win +50,000, second +30,000, third +20,000, on top of 2 x score x strategies beaten. AutoTourney keeps the fixed pick BEAT LAST (second/third mostly).
+- Matrix example (visible on screen during a tournament): labels cooperate/defect; payoffs aaH/aaV 10/10, abH/abV 5/4, baH/baV 4/5, bbH/bbV 1/1 = cooperation dominant (not a dilemma). Element ids: aaPayoffH, aaPayoffV, abPayoffH, abPayoffV, baPayoffH, baPayoffV, bbPayoffH, bbPayoffV, hLabela/b, vLabela/b; standings in results0..results7.
+- Passive recorder `tourlog` (in-page timer, log in `window.__tl` and localStorage `pcbot_tourlog`): per tournament the matrix, my pick and the 8 standings. Analyze after 15+ entries and then decide whether to take over the pick (AutoTourney off, New Tournament -> read matrix -> choose -> Run).
+- Observed this round: clips per probe 1.257e22 at slider 180 vs 1.259e22 at 0 (Think still free), exploration 8.9e-10 %, Processors 1,030, creativity 148k unspent because the Threnody list was empty at that moment.
