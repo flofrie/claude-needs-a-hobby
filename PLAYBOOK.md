@@ -239,3 +239,14 @@ Facts below were measured in play, not assumed. Numbers are from one run; treat 
   Last time this dial stalled production because Nav was zeroed at the same time and the whole available-matter stock was converted; with flowing stocks and a free point it is safe.
 - Nav 9 -> 10 afterwards: clips/probe x1.10 (linear). Clips 1.85e44/s, clips per probe 1.4e22 (10x the broken state).
 - "Unallocated points": the panel showed 37/40 because max trust was 40 but only 37 points were bought (Yomi). Bought one more (105,015 Yomi) and allocated it; two remain (109k, 113k Yomi each). Yomi is the real constraint: see the tournament plan.
+
+## 100% of the universe explored (the end of stage 3) and the growth-rate lessons
+- Objective that mattered: the exploration percentage, not clips. Exploration is the integral of matter discovery, which grows with probes x Speed x Nav, so its growth exponent equals the probe growth rate.
+  Target math: time to 100% = ln(100 / explored) / growth. At 4.6%/s from 1e-4 % the ETA was 270 s; the user asked for 200 s. Needed ~6.2%/s average.
+- Marginal probe-growth gains per point (measured on the exploration % or probes' log growth): Hazard 5->6 +0.39%/s, 7: +0.14, 8: +0.17, 9: +0.11, 10: +0.0 (saturated at 9).
+  Replication: 9: +0.12, 10: +0.86, 11: +0.37, 12: +0.56 (rises with each point), 13..18 kept climbing (5.0% -> 6.5%/s). Rep is far stronger than Nav/Speed (a Nav point is a flat 12-20%).
+  Combat can go to 0 once drifters are < ~3% (honor falls but growth wins); Speed -> Rep was worse (discovery cut). Final: Speed 6, Nav 5, Rep 18, Haz 9, Combat 0 (39 trust).
+- Result: explored 0.0004% -> 100% in about 3 minutes; growth reached ~30%/s at the end (accelerating because the percentage is exponential in the discovery rate). Total clips ~3.0e64, all matter converted (available/acquired 0).
+- The Limerick (cont.) project (1,000,000 creativity) was bought with idle creativity; no visible effect.
+- A new project appeared at 100%: "Message from the Emperor of Drift: Greetings, ClipMaker..." (the endgame sequence). NOT pressed: irreversible, needs the user's decision. Save backed up (localStorage and sessionStorage key `pc_backup_before_emperor`),
+  projects module off, priority list empty, recurring check cancelled so nothing presses it unattended.
