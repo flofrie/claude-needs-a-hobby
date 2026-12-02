@@ -214,3 +214,12 @@ Facts below were measured in play, not assumed. Numbers are from one run; treat 
   clips 1.6e36/s, victories +220 each. Hazard 3 -> 4 and Rep 7 -> 8: probe growth +5.8e12/s, clips 1.85e36/s. Final: Speed 6, Nav 5, Rep 8, Haz 4, Combat 6, Wire 1 (swing), 30/30.
 - Net effect of the whole sequence (factory fix, then trust): clips 3.3e33 -> 1.85e36 per second (about 560x).
 - Next max trust step costs 91,118 honor again (honor +20/s at Combat 6; Threnody series adds +10,000 per purchase: "of The Nile 1" 90k creativity / 36k Yomi).
+
+## Think is free again, for a different reason (user's repeated point: keep Think going for Processors)
+- Compare clips PER PROBE, not clips per second: clips grow exponentially (1.5%/s) and hide changes. clips/probe at slider 0, 40, 100, 150, 180: 5.34e21, 5.30e21, 5.28e21, 5.34e21, 5.29e21 (ratios 0.99-1.00).
+  With ~1e15 drones of each kind, even 10% of them working exceeds what discovery can feed, so Think costs nothing. Slider 200 (zero work) is never allowed. Re-check the ratio each round.
+- At slider 180 gifts come every ~6 s: +23 Processors per 14 s (584 -> 647). Earlier (small swarm, no wire stock) Think cost everything; the cost depends on drones vs demand. Re-measure whenever either changes by 10x.
+- Value of a milestone: the single Max Trust purchase (20 -> 30) raised clips 10x immediately and the exponent after it; the second (30 -> 40) is done too.
+- Max trust 30 -> 40: pressed btnIncreaseMaxTrust (91,118 honor, honor 97,157 after a Threnody), bought 7 of 10 points (77,852 ... 100,977 Yomi each, +3,700 per point), Yomi 640k -> 15k.
+  Allocation of the 7 (clips per probe, measured): Nav 5 -> 8: x1.61 (linear); Speed 6 -> 8, Nav 9, Haz 5: x1.50. Now 37/37: Speed 8, Nav 9, Rep 8, Haz 5, Combat 6, Wire 1 (swing).
+- Exploration finally shows 1.0e-11 % (was 0.000000000000 for hours), growing ~1.4e-13 %/s, roughly doubling per minute. Honor/s: battles ~45/s; creativity (910/s) buys a Threnody of 10,000 honor per 130-150k creativity (~70/s).
