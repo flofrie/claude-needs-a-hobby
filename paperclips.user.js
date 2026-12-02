@@ -202,7 +202,7 @@
   }
 
   PC.every('trust', 200, () => {
-    const id = PC.cfg.trust.prefer === 'processor' ? 'btnAddProc' : 'btnAddMem';
+    const id = /^proc/i.test(PC.cfg.trust.prefer) ? 'btnAddProc' : 'btnAddMem';   // accepts 'processor' or 'processors'
     if (click(id)) count('trustSpent');
   });
 

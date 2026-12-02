@@ -83,3 +83,12 @@ Facts below were measured in play, not assumed. Numbers are from one run; treat 
   clips/s 1.78e23 to 2.71e23. Bug found and fixed: raising right after lowering fails because button states update on the game's tick, which left a point
   unallocated. Always wait and retry between lower and raise and check the total.
 - Hazard: most probes are lost to hazards (about 525k vs 217k to drift against 152k alive). Elliptic Hull Polytopes (125,000 ops) halves hazard damage. Keep Hazard at 7+.
+
+## Swarm gifts, Processors and Memory (the user was right, I was wrong)
+- A swarm gift gives *Trust*, not Memory. The userscript's `trust` module spends it immediately: on Memory by default, on Processors if `trust.prefer` is
+  `'processor'` (singular; I typed `'processors'` once, which silently fell back to Memory. The code now accepts both).
+- Trust shows 0 and the Processors/Memory buttons look disabled because the script spends it instantly. Read the log ("Memory added" / "Processor added").
+- Measured: a gift at Think 200 gave +11 Processors (32 to 43) and creativity per second went from 20 to 33.5. At Think 100 a gift was +5. Gift size scales with Think.
+- Think does not change value drift (drift per second 653 to 713 at every slider setting; it grows with the probe count only).
+- Think costs clips (100: -40%, 200: zero). Use it only when creativity or the operations cap is the limiting resource.
+- Lesson: when a result contradicts an idea from the user, check my own config and code before concluding the idea is wrong.
