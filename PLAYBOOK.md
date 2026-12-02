@@ -142,3 +142,9 @@ Facts below were measured in play, not assumed. Numbers are from one run; treat 
 - Later check (probes 23B, drifters 0.8%): acquired matter at 0 with wire drones 501M vs harvesters 107M = harvest-limited. Combat 3 -> 2 for Harvester: clips 1.21e31 -> 2.62e31/s, but probe growth fell from +158M/s to +43M/s. Watch that trade.
 - The `stage3` probe launcher is pointless once Replication runs: 40 launches/s against +43M..+257M probes/s of replication. Turned off (clips unaffected). Keep it only to re-seed a collapsed population.
 - Drifter watch: at Combat 2 kills (119M/s) were below new drifters (133M/s) when probes were 37B (drifters rising to 2.3% and climbing). Combat 3 flipped it (drifters -5.9M/s, probes +257M/s, clips 4.4e31/s). Check kills vs new drifters whenever probes grow 10x; the Combat requirement scales with the population.
+
+## Matter-limited regime (probes 50B+)
+- Once harvesters and wire drones reached ~1.5B each, available AND acquired matter sat at 0: output equals discovery. Clips tracked discovery almost 1:1.
+- Nav 2 -> 3: discovery 5.8e31 -> 9.8e31 g/s, clips 5.3e31 -> 9.3e31/s. Speed 3 -> 4 (from Combat): discovery 1.48e32, clips 1.44e32/s, and drifters fell FASTER (OODA Loop: Speed counts in combat; kills 4e8/s, drifters 0.47% of probes).
+- So at this scale Speed and Nav are the dials, Harvester/Wire/Factory points can be 0, and Speed doubles as combat strength. Check each time: both matter stocks at 0 = discovery-limited.
+- Allocation then: Speed 4, Nav 3, Rep 8, Haz 3, Combat 2, Fac/Harv/Wire 0 (20/20).
