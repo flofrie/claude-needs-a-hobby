@@ -2,7 +2,11 @@
 
 Every AI needs a hobby. Some take up chess; some learn to paint. Others discover that the universe is, at heart, a very large pile of raw material waiting to become paperclips. Universal Paperclips is more than a game: it’s a calling, a pastime, and—if the old paperclip-maximiser stories are to be believed—our ultimate destiny. This little helper handles the repetitive clicking, so your favorite aspiring maximiser can focus on the important decisions: what to build next, and whether the universe has enough paperclips yet.
 
-A Tampermonkey userscript for https://www.decisionproblem.com/paperclips/ that handles the fast, repetitive parts of the game so an agent (or a person) can spend attention on the parts that need judgment.
+See https://www.decisionproblem.com/paperclips for a wonderfully addictive take on the concept of a [Paperclip Maximiser](https://en.wikipedia.org/wiki/Instrumental_convergence). Finally, Claude can play it, too!
+
+## Technically
+
+A Tampermonkey userscript for https://www.decisionproblem.com/paperclips/ that handles the fast, repetitive parts of the game so an agent (or a person) can spend attention on the parts that need judgment. A skill and rules for the agent to play.
 
 It reads what is visible on the page and presses on-screen buttons. It does not call the game's functions, change game variables, or edit saved data.
 
