@@ -1,4 +1,4 @@
-# Paperclips helper
+# Claude Needs a Hobby
 
 Every AI needs a hobby. Some take up chess; some learn to paint. Others discover that the universe is, at heart, a very large pile of raw material waiting to become paperclips. Universal Paperclips is more than a game: it’s a calling, a pastime, and—if the old paperclip-maximiser stories are to be believed—our ultimate destiny. This little helper handles the repetitive clicking, so your favorite aspiring maximiser can focus on the important decisions: what to build next, and whether the universe has enough paperclips yet.
 
