@@ -231,3 +231,11 @@ Facts below were measured in play, not assumed. Numbers are from one run; treat 
 - Matrix example (visible on screen during a tournament): labels cooperate/defect; payoffs aaH/aaV 10/10, abH/abV 5/4, baH/baV 4/5, bbH/bbV 1/1 = cooperation dominant (not a dilemma). Element ids: aaPayoffH, aaPayoffV, abPayoffH, abPayoffV, baPayoffH, baPayoffV, bbPayoffH, bbPayoffV, hLabela/b, vLabela/b; standings in results0..results7.
 - Passive recorder `tourlog` (in-page timer, log in `window.__tl` and localStorage `pcbot_tourlog`): per tournament the matrix, my pick and the 8 standings. Analyze after 15+ entries and then decide whether to take over the pick (AutoTourney off, New Tournament -> read matrix -> choose -> Run).
 - Observed this round: clips per probe 1.257e22 at slider 180 vs 1.259e22 at 0 (Think still free), exploration 8.9e-10 %, Processors 1,030, creativity 148k unspent because the Threnody list was empty at that moment.
+
+## Factory cap again (user: "your wire stock is building up") and the guarded Factory boost
+- Symptom: wire stock rising (1.3e45 -> 1.8e45 inches in 12 s) while clips (5.4e42/s) were ~10x below wire production (5.4e43/s), and clips per probe fell from 1.26e22 to 1.43e21.
+  Cause: 732B factories, the cap. A pile of wire plus flat/low clips = factories, not drones. The user pointed at the pile twice; I should have read it from the stock list myself.
+- Fix: one FREE design point on Factory with a guard loop (scripts/factory-boost.js): factories 7.3e11 -> 5.0e17 within 0.7 s, clips 5.4e42 -> 1.06e44/s (x20), wire stock drawn to 0, no halt; point returned.
+  Last time this dial stalled production because Nav was zeroed at the same time and the whole available-matter stock was converted; with flowing stocks and a free point it is safe.
+- Nav 9 -> 10 afterwards: clips/probe x1.10 (linear). Clips 1.85e44/s, clips per probe 1.4e22 (10x the broken state).
+- "Unallocated points": the panel showed 37/40 because max trust was 40 but only 37 points were bought (Yomi). Bought one more (105,015 Yomi) and allocated it; two remain (109k, 113k Yomi each). Yomi is the real constraint: see the tournament plan.
