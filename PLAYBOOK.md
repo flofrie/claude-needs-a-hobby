@@ -153,3 +153,10 @@ Facts below were measured in play, not assumed. Numbers are from one run; treat 
 - `projects.prio` had Strategic Attachment (175,000 creativity) on it from earlier. When creativity crossed 175k on the way to Name the battles (225,000) the script bought it and spent ~170k,
   setting the real goal back ~19 minutes. A priority list is a standing order: after every goal change, re-read it and remove anything that competes for the same resource.
 - Found by running the new screen inventory (project list had lost an entry). Added `__pcbot.inventory()` and the rule "every round starts with the full-screen inventory" to AGENT_BRIEFING.md and scripts/check-prompt.md.
+
+## Hazards at 250B probes (user's observation)
+- Loss accounting per second at 250B probes: births ~1.3e10, hazards 6.7e9 (about half of births, 70% of all losses), combat 1.9e9, drift 0.9e9; net +4.3e8/s (0.17%/s).
+- Combat 2 -> 1 with Hazard 3 -> 4: net growth 4.3e8 -> 8.1e8/s, drifters falling, clips 5.1e32 -> 6.1e32/s. Combat losses rose (1.9e9 -> 4.7e9/s).
+  The per-cause counters are rounded to 0.1 trillion at this scale, so 14 s windows cannot resolve small changes; judge by total growth and clips.
+- Allocation now: Speed 4, Nav 3, Rep 8, Haz 4, Combat 1, others 0 (20/20). Watch drifters (3.7%) at Combat 1.
+- Inventory check this round: no new or changed elements; prio list = ['Name the battles'] only; Strategic Attachment pays bonus Yomi (+20,000 on a third-place finish).
