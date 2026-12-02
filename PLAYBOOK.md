@@ -206,3 +206,11 @@ Facts below were measured in play, not assumed. Numbers are from one run; treat 
 - Lessons: (1) a flat output across a parameter sweep can mean a hidden cap; find what the output is capped by (here the factory count). (2) Never combine two risky changes
   (Nav 0 + Fac 1) in one step. (3) The Factory dial converts matter, so use it deliberately and watch the stocks.
 - Slider policy: 0, with deliberate short Think bursts only for Processors and only with wire in stock. Allocation now: Speed 4, Nav 1, Rep 7, Haz 3, Wire 1 (swing point), Combat 4.
+
+## Max Trust 20 -> 30 (honor spent) and what 10 more points did
+- Honor reached 99,871 (Glory + Monument + Threnody + battles); btnIncreaseMaxTrust cost 91,118 honor and raised max trust by +10 (20 -> 30). Honor reset to ~8.7k.
+  Probe Trust costs 43,916 + about 3,100 more each: ten points cost ~600k Yomi (1.07M -> 525k).
+- Allocation of the 10 new points, one at a time, measured: Nav 1 -> 5: clips 2.0e35 -> 1.0e36/s (discovery 1e36 g/s). Speed 4 -> 6 and Combat 4 -> 6: drifters back under 1%,
+  clips 1.6e36/s, victories +220 each. Hazard 3 -> 4 and Rep 7 -> 8: probe growth +5.8e12/s, clips 1.85e36/s. Final: Speed 6, Nav 5, Rep 8, Haz 4, Combat 6, Wire 1 (swing), 30/30.
+- Net effect of the whole sequence (factory fix, then trust): clips 3.3e33 -> 1.85e36 per second (about 560x).
+- Next max trust step costs 91,118 honor again (honor +20/s at Combat 6; Threnody series adds +10,000 per purchase: "of The Nile 1" 90k creativity / 36k Yomi).
