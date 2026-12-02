@@ -1,0 +1,255 @@
+// ==UserScript==
+// @name         Paperclips helper (read + click only)
+// @namespace    local.paperclips.helper
+// @version      0.1.0
+// @description  Reflex triggers for a browser incremental game. Reads visible state and presses on-screen buttons. Never calls game functions or changes game state.
+// @match        https://www.decisionproblem.com/paperclips/*
+// @run-at       document-idle
+// @grant        none
+// ==/UserScript==
+
+/*
+ * RULES THIS SCRIPT FOLLOWS (do not relax them)
+ *  - It only READS visible page state (element text, element opacity, button disabled flags)
+ *    and CLICKS on-screen buttons / sets on-screen dropdowns, the way a person would.
+ *  - It never calls the game's own functions, never edits game variables or saved data,
+ *    and never clears timers it did not create (all its timers live in PC.timers).
+ *  - Actions that cannot be undone are listed in HARD_NEVER and are never clicked
+ *    automatically. A person (or an agent, deliberately, with a screenshot check) does those.
+ *
+ * Tuning: everything that depends on scale lives in the config (PC.cfg). Change it live with
+ *   __pcbot.set('price.unsoldLow', 60000)   or via the on-page panel, or edit DEFAULTS below.
+ * Observing: __pcbot.status() returns a JSON string; the script also prints "[pcbot] ..." lines
+ *   to the console that an agent can read.
+ */
+(function (root) {
+  'use strict';
+
+  // ---------- configuration ----------
+  const HARD_NEVER = ['Release the HypnoDrones']; // irreversible; edit this file on purpose to change
+  const DEFAULTS = {
+    modules: { wire: true, compute: true, trust: true, projects: true, price: false,
+               tournaments: false, invest: false, units: false, stage2: false },
+    wire:   { lowInches: 12000, spoolInches: 5000, maxPerTick: 2, tickMs: 100 },
+    compute:{ fastGapMs: 15, probeGapMs: 250, minRise: 0.002, minPositive: 10, tickMs: 5 },
+    trust:  { prefer: 'memory' },                       // 'memory' | 'processor'
+    projects:{ prio: [], avoid: [], tickMs: 50 },       // entries: "Exact Name" or {re:"regex"}
+    price:  { unsoldLow: 60000, unsoldHigh: 2000000, raiseIfSoldAtLeast: 0.97, lowerIfSoldBelow: 0.9, tickMs: 10000 },
+    tournaments:{ minOps: 16000, stopAtYomi: 1e12, tickMs: 400 },
+    invest: { risk: 'hi', depositEveryMs: 20000, minFunds: 5000 },
+    units:  { ratio: 15, cooldownMs: 45000, drainTimeoutMs: 15000, spendTimeoutMs: 20000, perTick: 25,
+              items: [{ name: 'megas', btn: 'btnMakeMegaClipper', cost: 'megaClipperCost' }] },
+    stage2: { minPerf: 99, harvPerFactory: 1, wirePerFactory: 1, factoryMW: 200, droneMW: 1, tickMs: 300 },
+    status: { everyMs: 30000 }
+  };
+
+  // ---------- pure helpers (unit-tested) ----------
+  function parseNum(t) { const v = parseFloat(String(t == null ? '' : t).replace(/,/g, '')); return isFinite(v) ? v : 0; }
+
+  // "Name (12,000 ops) description..." -> "Name"
+  function projectName(text) {
+    const s = String(text || '').replace(/\s+/g, ' ').trim();
+    const i = s.indexOf(' (');
+    return (i > 0 ? s.slice(0, i) : s).trim();
+  }
+  function nameMatches(entry, name) {
+    if (typeof entry === 'string') return name.toLowerCase() === entry.toLowerCase();
+    if (entry && entry.re) return new RegExp(entry.re, 'i').test(name);
+    return false;
+  }
+  // buttons: [{name, disabled}] -> first enabled button following prio order, skipping avoid/HARD_NEVER
+  function pickProject(buttons, prio, avoid, hardNever) {
+    for (const entry of prio) {
+      for (const b of buttons) {
+        if (b.disabled) continue;
+        if (!nameMatches(entry, b.name)) continue;
+        if ((avoid || []).some(a => nameMatches(a, b.name))) continue;
+        if ((hardNever || []).some(a => nameMatches(a, b.name))) continue;
+        return b;
+      }
+    }
+    return null;
+  }
+  // price controller: raise when stock is gone and everything made is being sold; lower when stock piles up
+  function priceDecision(s, c) {
+    if (s.unsold < c.unsoldLow && s.prod > 0 && s.sold >= c.raiseIfSoldAtLeast * s.prod) return 'raise';
+    if (s.unsold > c.unsoldHigh && s.prod > 0 && s.sold < c.lowerIfSoldBelow * s.prod) return 'lower';
+    return null;
+  }
+  // stage-two expansion: one action per tick, power first, then drones in ratio, then a factory
+  function stage2Decision(s, c) {
+    if (s.perf < c.minPerf && s.afford.farm) return 'farm';
+    if (s.harvesters < Math.ceil(c.harvPerFactory * s.factories) && s.afford.harvester) return 'harvester';
+    if (s.wireDrones < Math.ceil(c.wirePerFactory * s.factories) && s.afford.wire) return 'wire';
+    // only add a factory if power would still cover it afterwards (factory draw plus its two drones)
+    const projectedCons = s.cons + c.factoryMW + 2 * c.droneMW;
+    const headroom = s.prod * 100 >= projectedCons * c.minPerf;
+    if (!headroom && s.afford.farm) return 'farm';            // build the power the next factory will need
+    if (headroom && s.afford.factory) return 'factory';
+    return null;
+  }
+  // wire: how many rolls to buy this tick
+  function wireRolls(wire, funds, cost, c) {
+    let n = 0;
+    while (wire + n * c.spoolInches < c.lowInches && funds > cost * (n + 2) && n < c.maxPerTick) n++;
+    return n;
+  }
+
+  const API = { DEFAULTS, HARD_NEVER, parseNum, projectName, nameMatches, pickProject, priceDecision, stage2Decision, wireRolls };
+  if (typeof module !== 'undefined' && module.exports) { module.exports = API; return; }
+
+  // ---------- browser side ----------
+  const doc = root.document;
+  if (root.__pcbot) return; // already running
+  const PC = (root.__pcbot = { version: '0.1.0', timers: [], logBuf: [], stats: {}, api: API });
+  const $ = id => doc.getElementById(id);
+  const vis = el => !!el && el.offsetParent !== null;
+  const num = id => parseNum($(id) && $(id).textContent);
+  const bodyNum = re => { const m = doc.body.innerText.match(re); return m ? parseNum(m[1]) : 0; };
+  const click = id => { const b = $(id); if (b && !b.disabled && vis(b)) { b.click(); return true; } return false; };
+
+  // config with persistence (localStorage key is ours; the game's keys are never touched)
+  const KEY = 'pcbot_cfg';
+  const merge = (a, b) => { for (const k in b) { if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k])) { a[k] = merge(a[k] && typeof a[k] === 'object' ? a[k] : {}, b[k]); } else a[k] = b[k]; } return a; };
+  PC.cfg = JSON.parse(JSON.stringify(DEFAULTS));
+  try { const saved = JSON.parse(root.localStorage.getItem(KEY) || 'null'); if (saved) merge(PC.cfg, saved); } catch (e) {}
+  PC.save = () => { try { root.localStorage.setItem(KEY, JSON.stringify(PC.cfg)); } catch (e) {} };
+  PC.set = (path, value) => { const p = path.split('.'); let o = PC.cfg; while (p.length > 1) o = o[p.shift()]; o[p[0]] = value; PC.save(); return value; };
+
+  // logging: ring buffer + console lines an agent can read
+  PC.log = (kind, data) => { const line = { t: new Date().toISOString().slice(11, 19), kind, ...data }; PC.logBuf.push(line); if (PC.logBuf.length > 300) PC.logBuf.shift(); try { console.log('[pcbot] ' + JSON.stringify(line)); } catch (e) {} };
+  const count = k => (PC.stats[k] = (PC.stats[k] || 0) + 1);
+
+  // timer registry: modules run in a try/catch so one failure never stops the others or the game
+  PC.every = (name, ms, fn) => {
+    const id = setInterval(() => {
+      if (!PC.cfg.modules[name]) return;
+      try { fn(); } catch (e) { count('err_' + name); if ((PC.stats['err_' + name] || 0) <= 3) PC.log('error', { module: name, msg: String(e && e.message || e) }); }
+    }, ms);
+    PC.timers.push(id); return id;
+  };
+  PC.stopAll = () => { PC.timers.forEach(clearInterval); PC.timers = []; PC.log('stopped', { n: 'all pcbot timers' }); return 'stopped pcbot timers only'; };
+  PC.stage = () => (vis($('btnBuyWire')) || vis($('btnMakeClipper')) ? 1 : (vis($('btnMakeFactory')) ? 2 : 0));
+
+  // ---------- modules ----------
+  PC.every('wire', PC.cfg.wire.tickMs, () => {
+    if (PC.stage() !== 1) return;
+    const n = wireRolls(num('wire'), num('funds'), num('wireCost'), PC.cfg.wire);
+    for (let i = 0; i < n; i++) click('btnBuyWire');
+    if (n) count('wireBuys');
+  });
+
+  { // quantum compute: click quickly while the last result was positive, probe slowly otherwise
+    const chips = []; for (let i = 0; i < 10; i++) { const e = $('qChip' + i); if (e) chips.push(e); }
+    let prev = chips.map(() => 0), lastV = -999, lastC = 0;
+    PC.every('compute', PC.cfg.compute.tickMs, () => {
+      const btn = $('btnQcompute'); if (!vis(btn) || !chips.length) return;
+      const c = PC.cfg.compute, now = Date.now();
+      const cur = chips.map(e => +getComputedStyle(e).opacity);
+      const rising = cur.some((o, i) => o - prev[i] > c.minRise); prev = cur;
+      const gap = lastV > c.minPositive ? c.fastGapMs : c.probeGapMs;
+      if ((rising || lastV > c.minPositive) && now - lastC >= gap) {
+        lastC = now; btn.click();
+        lastV = parseNum(($('qCompDisplay').textContent || '').replace('qOps:', ''));
+        count('computeClicks'); count(lastV >= 0 ? 'computePos' : 'computeNeg');
+        PC.stats.computeSum = (PC.stats.computeSum || 0) + lastV;
+      }
+    });
+  }
+
+  PC.every('trust', 200, () => {
+    const id = PC.cfg.trust.prefer === 'processor' ? 'btnAddProc' : 'btnAddMem';
+    if (click(id)) count('trustSpent');
+  });
+
+  PC.every('projects', PC.cfg.projects.tickMs, () => {
+    const list = doc.querySelector('#projectListTop'); if (!list) return;
+    const buttons = [...list.querySelectorAll('button')].map(b => ({ el: b, name: projectName(b.innerText), disabled: b.disabled }));
+    const pick = pickProject(buttons, PC.cfg.projects.prio, PC.cfg.projects.avoid, HARD_NEVER);
+    if (pick) { pick.el.click(); count('projectsBought'); PC.log('project', { name: pick.name }); }
+  });
+
+  PC.every('price', PC.cfg.price.tickMs, () => {
+    if (PC.stage() !== 1) return;
+    const s = { sold: bodyNum(/Avg\. Clips Sold per sec:\s*([\d,]+)/), prod: bodyNum(/Clips per Second:\s*([\d,]+)/), unsold: bodyNum(/Unsold Inventory:\s*([\d,]+)/) };
+    const a = priceDecision(s, PC.cfg.price);
+    if (a) { click(a === 'raise' ? 'btnRaisePrice' : 'btnLowerPrice'); count('price_' + a); PC.log('price', { act: a, ...s }); }
+  });
+
+  { // tournaments: run a new one when operations are plentiful and yomi is still wanted; pick newest strategy
+    let last = 0;
+    PC.every('tournaments', PC.cfg.tournaments.tickMs, () => {
+      const run = $('btnRunTournament'), nt = $('btnNewTournament'), pick = $('stratPicker');
+      if (!vis(nt) || !pick) return;
+      const c = PC.cfg.tournaments, now = Date.now(); if (now - last < c.tickMs) return;
+      if (!run.disabled) {
+        const opts = [...pick.options].filter(o => o.value !== '10'); const best = opts[opts.length - 1];
+        if (best && pick.value !== best.value) { pick.value = best.value; pick.dispatchEvent(new Event('change', { bubbles: true })); }
+        run.click(); last = now; count('tourneysRun');
+      } else if (!nt.disabled && num('operations') >= c.minOps && num('yomiDisplay') < c.stopAtYomi) { nt.click(); last = now; count('tourneysStarted'); }
+    });
+  }
+
+  PC.every('invest', 1000, () => { // keep surplus funds deposited at the configured risk level
+    if (!vis($('btnInvest')) || PC.hold) return;
+    const c = PC.cfg.invest, sel = $('investStrat');
+    if (sel && sel.value !== c.risk) { sel.value = c.risk; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+    const now = Date.now(); if (now - (PC._lastDep || 0) < c.depositEveryMs) return;
+    if (num('funds') > c.minFunds) { click('btnInvest'); PC._lastDep = now; count('deposits'); }
+  });
+
+  { // units: when wealth is large relative to a unit's price, withdraw, buy while the price stays under wealth/ratio, redeposit
+    let state = 'idle', t0 = 0, lastCycle = 0, W0 = 0;
+    const acct = () => { const m = doc.body.innerText.match(/Total:\s*\$([\d,]+)/); return m ? parseNum(m[1]) : 0; };
+    PC.every('units', 400, () => {
+      if (PC.stage() !== 1) return;
+      const c = PC.cfg.units, now = Date.now(), first = c.items[0];
+      if (state === 'idle') {
+        const W = num('funds') + acct();
+        if (now - lastCycle > c.cooldownMs && num(first.cost) > 0 && W / num(first.cost) >= c.ratio) { W0 = W; PC.hold = true; click('btnWithdraw'); state = 'drain'; t0 = now; PC.log('units', { phase: 'start', W0: Math.round(W0) }); }
+      } else if (state === 'drain') {
+        if (acct() < 0.05 * W0 || now - t0 > c.drainTimeoutMs) { state = 'spend'; t0 = now; } else click('btnWithdraw');
+      } else if (state === 'spend') {
+        let n = 0;
+        for (const it of c.items) { let k = 0; while (k < c.perTick && num(it.cost) * c.ratio <= W0 && click(it.btn)) { k++; n++; } }
+        if (n === 0 || now - t0 > c.spendTimeoutMs) { PC.log('units', { phase: 'done', bought: n }); PC.hold = false; click('btnInvest'); state = 'idle'; lastCycle = now; }
+      }
+    });
+  }
+
+  PC.every('stage2', PC.cfg.stage2.tickMs, () => {
+    if (PC.stage() !== 2) return;
+    const en = id => { const b = $(id); return !!b && !b.disabled && vis(b); };
+    const s = { perf: num('performance'), prod: num('powerProductionRate'), cons: num('powerConsumptionRate'),
+                factories: num('factoryLevelDisplay'), harvesters: num('harvesterLevelDisplay'), wireDrones: num('wireDroneLevelDisplay'),
+                afford: { farm: en('btnMakeFarm'), factory: en('btnMakeFactory'), harvester: en('btnMakeHarvester'), wire: en('btnMakeWireDrone') } };
+    const a = stage2Decision(s, PC.cfg.stage2);
+    if (!a) return;
+    click({ farm: 'btnMakeFarm', factory: 'btnMakeFactory', harvester: 'btnMakeHarvester', wire: 'btnMakeWireDrone' }[a]); count('s2_' + a);
+  });
+
+  // ---------- status + panel ----------
+  PC.status = () => {
+    const t = doc.body.innerText, g = re => { const m = t.match(re); return m ? m[1] : '?'; };
+    return JSON.stringify({ stage: PC.stage(), clips: g(/Paperclips:\s*([\d,]+)/), perSec: g(/Clips per Second:\s*([^\n]+)/), ops: g(/Operations:\s*([\-\d,]+ \/ [\d,]+)/), yomi: g(/Yomi:\s*([\d,]+)/),
+      modules: Object.keys(PC.cfg.modules).filter(k => PC.cfg.modules[k]).join(','), stats: PC.stats });
+  };
+  PC.every('status', PC.cfg.status.everyMs, () => PC.log('status', JSON.parse(PC.status())));
+  PC.cfg.modules.status = true; // status logging is always on
+
+  function panel() {
+    if ($('pcbot-panel')) return;
+    const d = doc.createElement('div'); d.id = 'pcbot-panel';
+    d.style.cssText = 'position:fixed;right:6px;bottom:6px;z-index:99999;background:#fff;border:1px solid #888;font:11px/1.3 sans-serif;padding:6px;max-width:260px;opacity:.92';
+    const mods = Object.keys(PC.cfg.modules).filter(k => k !== 'status');
+    d.innerHTML = '<b>pcbot</b> <a href="#" id="pcbot-min">[min]</a><div id="pcbot-body">' +
+      mods.map(m => '<label style="display:block"><input type="checkbox" data-m="' + m + '"' + (PC.cfg.modules[m] ? ' checked' : '') + '> ' + m + '</label>').join('') +
+      '<button id="pcbot-stop">stop all pcbot timers</button></div>';
+    doc.body.appendChild(d);
+    d.querySelectorAll('input[data-m]').forEach(i => i.addEventListener('change', e => { PC.set('modules.' + e.target.dataset.m, e.target.checked); PC.log('module', { name: e.target.dataset.m, on: e.target.checked }); }));
+    $('pcbot-stop').addEventListener('click', () => PC.stopAll());
+    $('pcbot-min').addEventListener('click', e => { e.preventDefault(); const b = $('pcbot-body'); b.style.display = b.style.display === 'none' ? '' : 'none'; });
+  }
+  panel();
+  PC.log('started', { version: PC.version, stage: PC.stage() });
+})(typeof window !== 'undefined' ? window : globalThis);

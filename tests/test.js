@@ -1,0 +1,69 @@
+// Unit tests for the pure decision helpers. Run: node tests/test.js
+const assert = require('assert');
+const h = require('../paperclips.user.js');
+let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok  ' + name); };
+
+t('parseNum handles commas, junk, null', () => {
+  assert.strictEqual(h.parseNum('1,234,567'), 1234567);
+  assert.strictEqual(h.parseNum('abc'), 0);
+  assert.strictEqual(h.parseNum(null), 0);
+});
+
+t('projectName strips cost and description', () => {
+  assert.strictEqual(h.projectName('Spectral Froth Annealment (12,000 ops) 200% more wire'), 'Spectral Froth Annealment');
+  assert.strictEqual(h.projectName('Release the HypnoDrones (100 Trust)\nA new era of trust'), 'Release the HypnoDrones');
+  assert.strictEqual(h.projectName('A Token of Goodwill... ($500,000) A small gift'), 'A Token of Goodwill...');
+});
+
+t('exact names do not match longer names (the "HypnoDrones" accident)', () => {
+  assert.strictEqual(h.nameMatches('HypnoDrones', 'Release the HypnoDrones'), false);
+  assert.strictEqual(h.nameMatches('HypnoDrones', 'HypnoDrones'), true);
+  assert.strictEqual(h.nameMatches({ re: '^(A|Another) Token of Goodwill' }, 'Another Token of Goodwill...'), true);
+});
+
+t('pickProject follows priority, skips disabled/avoid, never picks HARD_NEVER', () => {
+  const b = [{ name: 'Release the HypnoDrones', disabled: false }, { name: 'HypnoDrones', disabled: false },
+             { name: 'Alpha', disabled: true }, { name: 'Beta', disabled: false }];
+  assert.strictEqual(h.pickProject(b, ['Alpha', 'Beta'], [], h.HARD_NEVER).name, 'Beta');           // Alpha disabled
+  assert.strictEqual(h.pickProject(b, ['Release the HypnoDrones'], [], h.HARD_NEVER), null);        // hard never
+  assert.strictEqual(h.pickProject(b, ['HypnoDrones'], ['HypnoDrones'], h.HARD_NEVER), null);       // avoid list
+  assert.strictEqual(h.pickProject(b, ['HypnoDrones'], [], h.HARD_NEVER).name, 'HypnoDrones');      // exact only
+  assert.strictEqual(h.pickProject(b, [], [], h.HARD_NEVER), null);                                 // empty prio buys nothing
+});
+
+t('priceDecision raises only when stock is gone and output sells; lowers when stock piles up', () => {
+  const c = h.DEFAULTS.price;
+  assert.strictEqual(h.priceDecision({ sold: 100, prod: 100, unsold: 1000 }, c), 'raise');
+  assert.strictEqual(h.priceDecision({ sold: 100, prod: 100, unsold: 90000 }, c), null);
+  assert.strictEqual(h.priceDecision({ sold: 80, prod: 100, unsold: 5e6 }, c), 'lower');
+  assert.strictEqual(h.priceDecision({ sold: 95, prod: 100, unsold: 5e6 }, c), null);
+  assert.strictEqual(h.priceDecision({ sold: 0, prod: 0, unsold: 0 }, c), null);
+});
+
+t('stage2Decision: power first, then drones in ratio, then a factory', () => {
+  const c = h.DEFAULTS.stage2, all = { farm: true, factory: true, harvester: true, wire: true };
+  const s = o => Object.assign({ perf: 100, prod: 1000, cons: 404, factories: 2, harvesters: 2, wireDrones: 2, afford: all }, o);
+  assert.strictEqual(h.stage2Decision(s({ perf: 87 }), c), 'farm');
+  assert.strictEqual(h.stage2Decision(s({ perf: 87, prod: 350, cons: 404, afford: { ...all, farm: false } }), c), null);   // power low, no farm affordable, drones fine: wait
+  assert.strictEqual(h.stage2Decision(s({ harvesters: 1 }), c), 'harvester');
+  assert.strictEqual(h.stage2Decision(s({ wireDrones: 1 }), c), 'wire');
+  assert.strictEqual(h.stage2Decision(s(), c), 'factory');
+  assert.strictEqual(h.stage2Decision(s({ afford: { farm: false, factory: false, harvester: false, wire: false } }), c), null);
+  // exactly enough power now, but not enough for one more factory: wait for farms instead
+  assert.strictEqual(h.stage2Decision(s({ prod: 404, cons: 404 }), c), 'farm');                       // build headroom first
+  assert.strictEqual(h.stage2Decision(s({ prod: 404, cons: 404, afford: { ...all, farm: false } }), c), null); // cannot afford: wait, do not buy a factory
+  assert.strictEqual(h.stage2Decision(s({ perf: 99, prod: 800, cons: 808 }), c), 'farm');             // the 99% deadlock found in live test
+  assert.strictEqual(h.stage2Decision(s({ prod: 606, cons: 404 }), c), 'factory');
+  // while power-starved and no farm is affordable, do not buy another factory
+  assert.notStrictEqual(h.stage2Decision(s({ perf: 80, prod: 320, cons: 404, afford: { ...all, farm: false } }), c), 'factory');
+});
+
+t('wireRolls scales with price and funds, and respects the per-tick cap', () => {
+  const c = { lowInches: 12000, spoolInches: 5000, maxPerTick: 2 };
+  assert.strictEqual(h.wireRolls(30000, 1e6, 100, c), 0);
+  assert.strictEqual(h.wireRolls(0, 1e6, 100, c), 2);
+  assert.strictEqual(h.wireRolls(0, 150, 100, c), 0);      // cannot afford even one with headroom
+  assert.strictEqual(h.wireRolls(8000, 1e6, 100, c), 1);   // one spool lifts it above the threshold
+});
+
+console.log('\n' + n + ' tests passed');
