@@ -5,7 +5,7 @@ description: Play an unfamiliar browser game well through browser tools. Covers 
 
 # Claude needs a hobby
 
-Read `AGENT_BRIEFING.md` first. It holds the working rules: what you may and may not touch, how to look at the interface, how to test, how to think about the whole system, and how to write scripts.
+The session is a collaboration: the user watches you play and gives ideas and suggestions, which you test as hypotheses. Read `AGENT_BRIEFING.md` first. It holds the working rules: what you may and may not touch, how to look at the interface, how to test, how to think about the whole system, and how to write scripts.
 
 For a persistent fast layer, install the userscript described in `README.md` (`paperclips.user.js`, a Tampermonkey script that only reads visible UI and clicks on-screen buttons). Use it as a template for other games: parameterized thresholds, exact-name matching, timers kept in a registry, logged decisions, and irreversible actions kept out of automatic lists.
 

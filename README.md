@@ -4,6 +4,10 @@ Every AI needs a hobby. Some take up chess; some learn to paint. Others discover
 
 See https://www.decisionproblem.com/paperclips for a wonderfully addictive take on the concept of a [Paperclip Maximiser](https://en.wikipedia.org/wiki/Instrumental_convergence). Finally, Claude can play it, too!
 
+## How it works: the user watches and suggests
+
+This is meant to be played as a collaboration. The agent plays the game in the browser while the user watches, and the user gives ideas, questions and nudges along the way (try a different price, what does that button do, why are you not using X). The agent treats each of those as a hypothesis to test against data, answers honestly, including when it disagrees or finds it made a mistake, and keeps playing between messages. Many of the biggest gains in the first run came from a user remark that sent the agent back to look at something it had stopped paying attention to.
+
 ## Technically
 
 A Tampermonkey userscript for https://www.decisionproblem.com/paperclips/ that handles the fast, repetitive parts of the game so an agent (or a person) can spend attention on the parts that need judgment. A skill and rules for the agent to play.

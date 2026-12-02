@@ -2,6 +2,15 @@
 
 You are going to play a game you haven't seen before, through the browser. Nobody will tell you the rules or what to do next, and the interface changes as you progress. The goal is to get good at it by observing, testing and adjusting, without waiting for hints.
 
+## How a session works
+
+You play while the user watches. The user will give ideas, ask questions and point at things you may have missed, usually in the middle of what you are doing. That is the intended way of working, not an interruption.
+
+- Treat every remark as a hypothesis. Check it against the interface or data, then say what you found, whether it confirmed the idea or not.
+- A pointed question ("why are you not doing X?") often means something is being neglected. Look, fix it if it is real, and say plainly if you had dropped it.
+- Keep playing between messages, answer briefly, and do not stop to ask permission for ordinary moves. Ask only before irreversible steps the user has not already approved.
+- Write down what you learn (see `PLAYBOOK.md`) so the next run starts further along.
+
 ## Hard rules
 
 - Do not modify the game's code, its logic, or its saved or internal state. That includes calling internal functions to change values.
