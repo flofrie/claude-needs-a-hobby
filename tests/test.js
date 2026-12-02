@@ -58,6 +58,19 @@ t('stage2Decision: power first, then drones in ratio, then a factory', () => {
   assert.notStrictEqual(h.stage2Decision(s({ perf: 80, prod: 320, cons: 404, afford: { ...all, farm: false } }), c), 'factory');
 });
 
+t('stage2Spend: power first, drones in step, biggest affordable batch, power must cover the batch', () => {
+  const c = h.DEFAULTS.stage2;
+  const none = {}, aff = (...ids) => ids.reduce((o, i) => (o[i] = true, o), {});
+  const s = o => Object.assign({ prod: 10000, cons: 5000, farms: 200, harvesters: 100, wireDrones: 100, afford: none }, o);
+  assert.strictEqual(h.stage2Spend(s({ prod: 5000, cons: 5000, afford: aff('btnFarmx100', 'btnFarmx10') }), c), 'btnFarmx100'); // under margin: power
+  assert.strictEqual(h.stage2Spend(s({ prod: 5000, cons: 5000, afford: aff('btnHarvesterx100') }), c), null);                  // no power, cannot afford farm: wait
+  assert.strictEqual(h.stage2Spend(s({ harvesters: 90, afford: aff('btnHarvesterx1000', 'btnHarvesterx100', 'btnWireDronex100') }), c), 'btnHarvesterx1000'); // low side first, biggest
+  assert.strictEqual(h.stage2Spend(s({ harvesters: 100, wireDrones: 90, afford: aff('btnHarvesterx100', 'btnWireDronex100') }), c), 'btnWireDronex100');      // wire is lower
+  assert.strictEqual(h.stage2Spend(s({ cons: 9500, afford: aff('btnHarvesterx100', 'btnHarvesterx10', 'btnMakeHarvester') }), c), 'btnHarvesterx10'); // x100 would overdraw power, x10 fits
+  assert.strictEqual(h.stage2Spend(s({ cons: 9700, afford: aff('btnHarvesterx10', 'btnFarmx10') }), c), 'btnFarmx10');   // not even x10 fits: build power
+  assert.strictEqual(h.stage2Spend(s({ afford: aff('btnMakeFactory') }), c), 'btnMakeFactory');                          // nothing else to buy: factory if power allows
+});
+
 t('wireRolls scales with price and funds, and respects the per-tick cap', () => {
   const c = { lowInches: 12000, spoolInches: 5000, maxPerTick: 2 };
   assert.strictEqual(h.wireRolls(30000, 1e6, 100, c), 0);

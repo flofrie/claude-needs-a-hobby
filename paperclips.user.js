@@ -39,7 +39,7 @@
     invest: { risk: 'hi', depositEveryMs: 20000, minFunds: 5000 },
     units:  { ratio: 15, cooldownMs: 45000, drainTimeoutMs: 15000, spendTimeoutMs: 20000, perTick: 25,
               items: [{ name: 'megas', btn: 'btnMakeMegaClipper', cost: 'megaClipperCost' }] },
-    stage2: { minPerf: 99, harvPerFactory: 1, wirePerFactory: 1, factoryMW: 200, droneMW: 1, tickMs: 300 },
+    stage2: { mode: 'spend', margin: 0.05, hwRatio: 1, minPerf: 99, harvPerFactory: 1, wirePerFactory: 1, factoryMW: 200, droneMW: 1, tickMs: 300 },
     status: { everyMs: 30000 }
   };
 
@@ -88,6 +88,27 @@
     if (headroom && s.afford.factory) return 'factory';
     return null;
   }
+  // stage-two "spend" controller: spend every unused clip, keep harvesters, wire drones and power in step.
+  // s.afford maps a button id to whether it is currently enabled (enabled = affordable).
+  // Returns the id of the one button to press this tick, or null.
+  function stage2Spend(s, c) {
+    const a = s.afford, first = ids => ids.find(id => a[id]) || null;
+    const farmBtn = () => first(['btnFarmx100', 'btnFarmx10', 'btnMakeFarm']);
+    const farmMW = s.farms > 0 ? s.prod / s.farms : 50;
+    const need = s.cons * (1 + c.margin);
+    if (s.prod < need) return farmBtn();                                   // power first
+    const lowHarv = s.harvesters * c.hwRatio <= s.wireDrones;              // keep the pair in step
+    const sizes = lowHarv ? [['btnHarvesterx1000', 1000], ['btnHarvesterx100', 100], ['btnHarvesterx10', 10], ['btnMakeHarvester', 1]]
+                          : [['btnWireDronex1000', 1000], ['btnWireDronex100', 100], ['btnWireDronex10', 10], ['btnMakeWireDrone', 1]];
+    for (const [id, n] of sizes) {
+      if (!a[id]) continue;
+      if (s.prod >= (s.cons + n * c.droneMW) * (1 + c.margin)) return id;  // power still covers it afterwards
+    }
+    // a drone batch is affordable but power would not cover it: build power for the smallest affordable batch
+    if (sizes.some(([id]) => a[id])) { const f = farmBtn(); if (f) return f; }
+    if (a.btnMakeFactory && s.prod >= (s.cons + c.factoryMW) * (1 + c.margin)) return 'btnMakeFactory';
+    return null;
+  }
   // wire: how many rolls to buy this tick
   function wireRolls(wire, funds, cost, c) {
     let n = 0;
@@ -95,7 +116,7 @@
     return n;
   }
 
-  const API = { DEFAULTS, HARD_NEVER, parseNum, projectName, nameMatches, pickProject, priceDecision, stage2Decision, wireRolls };
+  const API = { DEFAULTS, HARD_NEVER, parseNum, projectName, nameMatches, pickProject, priceDecision, stage2Decision, stage2Spend, wireRolls };
   if (typeof module !== 'undefined' && module.exports) { module.exports = API; return; }
 
   // ---------- browser side ----------
@@ -223,6 +244,14 @@
     const s = { perf: num('performance'), prod: num('powerProductionRate'), cons: num('powerConsumptionRate'),
                 factories: num('factoryLevelDisplay'), harvesters: num('harvesterLevelDisplay'), wireDrones: num('wireDroneLevelDisplay'),
                 afford: { farm: en('btnMakeFarm'), factory: en('btnMakeFactory'), harvester: en('btnMakeHarvester'), wire: en('btnMakeWireDrone') } };
+    if (PC.cfg.stage2.mode === 'spend') {
+      const ids = ['btnFarmx100', 'btnFarmx10', 'btnMakeFarm', 'btnHarvesterx1000', 'btnHarvesterx100', 'btnHarvesterx10', 'btnMakeHarvester',
+                   'btnWireDronex1000', 'btnWireDronex100', 'btnWireDronex10', 'btnMakeWireDrone', 'btnMakeFactory'];
+      const afford = {}; ids.forEach(id => { afford[id] = en(id); });
+      const id = stage2Spend({ prod: s.prod, cons: s.cons, farms: num('farmLevel'), harvesters: s.harvesters, wireDrones: s.wireDrones, afford }, PC.cfg.stage2);
+      if (id) { click(id); count('s2_' + id); }
+      return;
+    }
     const a = stage2Decision(s, PC.cfg.stage2);
     if (!a) return;
     click({ farm: 'btnMakeFarm', factory: 'btnMakeFactory', harvester: 'btnMakeHarvester', wire: 'btnMakeWireDrone' }[a]); count('s2_' + a);
