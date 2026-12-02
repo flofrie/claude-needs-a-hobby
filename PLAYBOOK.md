@@ -1,268 +1,157 @@
-# Playbook: Universal Paperclips, notes from a live run
+# Playbook: Universal Paperclips
 
-Facts below were measured in play, not assumed. Numbers are from one run; treat them as starting points and re-test.
+What worked, what did not, and the numbers behind it, from one complete run (start to the final paperclips) played through browser tools with a person watching and suggesting. Numbers depend on scale and on the choices made, so treat them as starting points and re-measure. The order in which things were learned, with every wrong turn, is in [docs/run-log.md](docs/run-log.md). General rules for any game are in [AGENT_BRIEFING.md](AGENT_BRIEFING.md). The causal map is [docs/dynamics.md](docs/dynamics.md); how to choose script parameters and stop points is [docs/script-parameters.md](docs/script-parameters.md).
 
-## Setup that worked
-- Tampermonkey userscript `paperclips.user.js` for reflexes (see README). If the installed copy is old, stop its timers
-  (`__pcbot.stopAll()`), remove `#pcbot-panel`, delete `window.__pcbot`, and load the current file from `tools/serve.sh`.
-- Check the game is alive after every script change: two readings a few seconds apart.
-- Schedule the recurring check from `scripts/check-prompt.md` early (see AGENT_BRIEFING.md, "Stay attentive"); without it the agent idles between prompts.
+## 0. The route on one page
 
-## Stage 2 (after Release the HypnoDrones)
-- Unused clips are the currency. Output was limited by wire and harvest supply long before factories mattered.
-- Drones are cheap and scale output almost linearly: +10 wire drones tripled clips/s, +100 of each raised it 2.9x.
-  Cost per drone rises steeply (about 2x per 100 units), so compare output gained per round with the cost.
-- Power: each drone draws 1 MW, a factory 200 MW, a farm gives about 50 MW. Overshooting drones without farms drops
-  performance (63% in one case). Battery Towers only buffer a surplus; they do nothing while consumption exceeds production.
-- `stage2.mode = 'spend'` (see `stage2Spend` in the userscript): power first, then harvesters and wire drones in step with the
-  biggest affordable batch whose power need is covered, then factories. Parameters: `stage2.margin`, `stage2.hwRatio`.
+| Phase | What you do | What gates the next phase | Irreversible step |
+|---|---|---|---|
+| Stage 1 (market) | Make clips, set the price, buy wire and clippers, spend Trust on Processors and Memory, run projects, quantum Compute, tournaments, investments. | Project "HypnoDrones" (70,000 ops), then "Release the HypnoDrones" (100 Trust). | The release. |
+| Stage 2 (Earth) | Build solar farms, factories, harvester and wire drones. Unused clips are the currency. About 6e27 g of matter. | Project "Space Exploration": 120,000 ops, 10,000,000 MW-seconds of stored power, 5 octillion clips. | Space Exploration. |
+| Stage 3 (space) | Von Neumann probes: a design panel with Probe Trust points, drifters (value drift), combat, honor. | 100% of the universe explored. | The Emperor of Drift choice. |
+| Ending | Message chain, then "Accept" (new universe) or "Reject" (eliminate drift), then a chain of "Disassemble ..." steps, then the last paperclips by hand. | Total reaches exactly 30 septendecillion (3.0e55). | Every step. |
 
-## Projects (read the project list, including locked ones, every few minutes)
-- Seen and bought: Spectral Froth Annealment (+200% wire), Momentum, Upgraded Factories (80,000 ops, 100x factories),
-  Swarm Computing (36,000 Yomi), Drone flocking: collision avoidance (80,000 ops, drones 100x; output went ~120x),
-  Hyperspeed Factories (85,000 ops, factories 1000x).
-- Waiting: Drone flocking: alignment (100,000 ops, drones 1000x), AutoTourney (50,000 creativity).
-- Projects priced above the operations cap can only be bought during overflow spikes from quantum Compute, so the
-  userscript's `projects.prio` list (50 ms tick) catches them. Raise the cap with Memory (swarm gifts give free Memory).
-- `projects.prio` uses exact names, so "Drone flocking: alignment" and "...collision avoidance" are separate entries.
+Clip rate during stage 3 in this run: about 3e33 per second (factory-capped) -> 1.9e36 (Navigation and Speed) -> 1e38 -> 2e39 -> 1e44 (factory fix) -> 4e44, then 100% explored in about three minutes of exponential growth.
 
-## Swarm (Swarm Computing)
-- A Work/Think slider (`#slider`, 0-200). At 0 the gift timer is infinite. Gifts were free Memory. See `scripts/swarm-slider.js`.
-- Swarm size grows with drone count (1.4k to 6.4k when drones went from 1.4k to 6.5k).
+## 1. Rules that held in every stage
 
-## Strategic modeling in stage 2
-- Works: New Tournament, pick a strategy, Run; about 30 s per tournament; buttons are disabled while one runs (do not read that as "locked").
-- The payoff matrix is visible right after New Tournament, before picking. It changes between tournaments.
-- Yomi gained = score x 2 x strategies beaten (three samples). Standings list all 8 strategies' scores whatever you pick,
-  so each tournament is free data on which strategy wins on which matrix. See `scripts/tournament-collector.js`.
-- Not yet established: a rule mapping matrix to best strategy. Two standings so far had different winners (Generous, then A100).
-- Yomi buys projects (Swarm Computing cost 36,000) so it still matters. Tournaments spend operations; creativity only accrues while operations are at the cap.
+1. **Find what the output is capped by.** A flat result across a parameter sweep means a hidden cap, not "this lever is free". Twice, a pile of material (matter, then wire: 1.6e37 inches) meant the next stage (factories) was the cap and I kept feeding the wrong end.
+2. **The limit rotates.** After you fix one stage, test every other stage again. In stage 3 it went harvesters -> wire -> factories -> discovery (Speed x Navigation) -> factories again, several times. A stock at 0 with output matching its feed rate means the feed is the limit; a stock piling with output below the feed rate means the stage after it is the limit.
+3. **Read stocks, not only rates.** Output can look fine while a stock runs down (the matter that was about to run out in two minutes with nothing coming in).
+4. **Compare per-unit metrics when growth is exponential.** Clips per second hides every change under 1.5 percent per second growth. Use clips per probe, or the log-growth rate (ln(b/a)/dt), over 8 to 15 second windows.
+5. **One change at a time, with a revert rule.** Never combine two risky moves (Navigation to 0 and a Factory point halted production to zero). Move one point, wait 250 ms between lowering and raising (the game updates button states on its own tick; raising too fast leaves a point unallocated), measure for 10 to 15 seconds, keep or revert.
+6. **Never zero a feed dial** (Speed or Navigation for discovery, Wire for wire drones) without a plan and a way back.
+7. **Priority lists are standing orders.** An old entry (Strategic Attachment, 175,000 creativity) was bought automatically and spent the creativity saved for something better. After every goal change, re-read the list and keep only what you want bought now. Names change after each purchase ("Threnody for the Heroes of Acre 1", then "... of The Nile 1"), so use patterns such as `{re:'^Threnody for the Heroes of'}`.
+8. **Milestones are worth far more than efficiency.** One Max Trust purchase gave about 10 times the output at once and raised the growth exponent. Spend effort on whatever gates the next project (creativity, Yomi, honor, operations), not on shaving a few percent.
+9. **Re-measure costs when scale changes by 10x.** Think (the swarm's Work/Think slider) cost 100% of production with a small swarm and nothing with a huge one, and then cost real production again when wire was the only buffer.
+10. **Look at the whole screen every round.** `__pcbot.inventory()` lists new, gone and changed elements and the project list. Most missed gains (affordable projects, a new design dial, "Entertain the Swarm", the Combat dial, the Synchronize button) were visible for minutes.
+11. **Bulk loops need a stop condition and a target count.** A battery loop without one bought 5,300 towers (about 3e20 clips). A single tool call must stay under about 30 seconds; start long work in the background and read it in short calls.
+12. **Irreversible steps are separate, announced, backed up.** Back up the save, state what the step does, press exactly one button, read the result before the next.
 
-## Trust
-- The Trust panel is hidden in stage 2 and the count stayed 0. Processors and Memory stay disabled without it; Memory came from swarm gifts instead.
+## 2. Stage 1 (market): what I know (early part of the run, less measured)
 
-## Mistakes to avoid
-- Waiting inside one tool call for more than ~40 s (it times out): use short calls.
-- Reading disabled buttons as "locked": check whether a tournament is running.
-- Leaving projects unread: I missed several affordable ones for many minutes.
+- Price and demand: demand is elastic (above 1), so a lower price raises revenue up to a point. Use the RevTracker's average revenue rate, not your own estimates.
+- AutoClippers versus MegaClippers: compare output per dollar. Costs rise about 8% per unit. Do not buy AutoClippers when MegaClippers deliver more per dollar. A ratio rule ("buy when cost x ratio <= wealth") beat a fixed timer.
+- Trust is spent on Processors and Memory (Memory raises the operations cap by 1,000 each). Sources: clip milestones and money/creativity projects (Goodwill, Hostile Takeover, Full Monopoly, Global Warming).
+- Operations are spent on projects and tournaments; creativity accrues only while operations sit at the cap.
+- Yomi comes from strategic-modeling tournaments (cost operations; newer strategies paid more). The investment engine (risk Low/Medium/High, all-or-nothing deposit and withdraw) turned idle money into more clips; engine upgrades cost Yomi.
+- Quantum Compute: clicks add operations above the cap (positive when a qChip's opacity is rising); the overflow decays back to the cap in about 8 seconds, so spend it quickly. A script clicking at 15 ms reached 50,000 operations.
+- Projects: match by exact name. A loose pattern matched "Release the HypnoDrones" and released it by accident; the game was recovered from a save. The script now has a never-buy list.
+- The stage-one modules (wire, price, units, invest) are ports of scripts that ran before the userscript existed and have not been tested live.
 
-## Ending stage 2 (what actually happened)
-- Drone Flocking: Adversarial Cohesion (50,000 Yomi): each drone added doubles every drone's output. Bought on purpose after saving a backup;
-  matter went from 5.9 octillion to 0 in about 2 minutes. Matter at 0 does not end the stage by itself.
-- After matter is gone, drones are useless. The stock left is wire (about 6e27), turned into clips by factories.
-- Space Exploration (120,000 ops, 10,000,000 MW-seconds, 5 octillion clips) is the gate to the next stage. The MW-seconds is *stored power*
-  (Battery Towers hold 10,000 each; surplus production charges them), so batteries are needed after all.
-- Self-correcting Supply Chain (1 sextillion clips) unlocks at 50 factories.
-- Use `stage2.factoriesFirst = true` once matter is gone. Mistake: a battery loop without a stop condition bought 5,300 extra towers
-  (about 3e20 clips). Always give bulk-buy loops a target count.
+## 3. Stage 2 (Earth)
 
-## Stage 3 (after Space Exploration)
-- Space Exploration cleared once: unused clips >= 5 octillion, stored power >= 10,000,000 MW-seconds, operations >= 120,000.
-  Getting there: let factories convert the remaining wire, then press Disassemble All on factories (tooltip showed +3.4 octillion clips refund), then wait for stored power.
-  Drones and farms were not needed to be dismantled.
-- The stage detector (`__pcbot.stage()`) returns 0 here: the stage-3 interface has no known ids to it. `modules.stage3` does not depend on it.
-- New interface: Launch Probe (100 quadrillion clips, price stayed constant), a probe design panel (Speed, Navigation, Replication,
-  Hazard Remediation, Factory, Harvester, Wire, each `btnRaiseProbe<Name>` / `btnLowerProbe<Name>`, ids `probe<Name>Display`), and
-  `btnIncreaseProbeTrust` (costs Yomi: 500 for the first, 24,197 for the 14th; max 20). 13 trust was bought straight away with 133k Yomi.
-- Probe results are shown as Launched / Descendents / Lost to hazards / Lost to value drift / Total. With Hazard Remediation 3 about 63% of
-  probes were lost to hazards; at 6 about 22% (small samples). Log lines say "WARNING: Risk of value drift increased".
-- New projects seen: Strategic Attachment (175,000 creativity, bonus Yomi), AutoTourney (50,000 creativity).
-- Probe launching is automated by `stage3` (20 clicks per 500 ms tick). Replication produces descendants on its own.
+- Output was wire-limited long before factories mattered: +10 wire drones tripled clips per second; +100 of each kind of drone gave 2.9x. Drone cost roughly doubles per 100 units, so compare gain per round with cost.
+- Power: factory 200 MW, drone 1 MW, farm about 50 MW. Performance is production divided by consumption; when power-limited only farms help. Battery Towers (10,000 each) only buffer a surplus.
+- The spend controller (`stage2Spend`): power first, then harvesters and wire drones in step, largest affordable batch whose power need is covered, then factories. Once matter is gone, `factoriesFirst`.
+- Projects that gave the big jumps: Spectral Froth (+200% wire), Momentum, Upgraded Factories (80,000 ops, 100x factories), Swarm Computing (36,000 Yomi), Drone flocking: collision avoidance (80,000 ops, drones 100x), Hyperspeed Factories (1000x), Drone flocking: alignment (1000x), Adversarial Cohesion (each drone doubles the flock: matter 5.9e27 -> 0 in about two minutes).
+- Operations above the cap come only from Compute spikes, so ops-priced projects were caught by a 50 ms project loop.
+- Gate to stage 3: Space Exploration needs 5 octillion unused clips. The clips came from letting factories convert the remaining wire, then pressing "Disassemble All" on the factories (its tooltip showed the refund: +3.4 octillion clips). Stored power (10,000,000 MW-seconds) needs the Battery Towers; about 1,100 were enough (I bought 5,300 by mistake).
 
-## Probe design panel (stage 3): measured logic
-- A budget of Probe Trust points (bought with Yomi, 20 max; costs rise: 500, ... 24,197, 26,780, 29,446, 32,190, 35,012) spread over seven dials:
-  Speed (rate new matter is found), Exploration/Navigation, Self-Replication (probe births), Hazard Remediation (survival), and
-  Factory / Harvester / Wire Production (probes build clip-making drones on found matter; that is where clips come from).
-- With Factory, Harvester and Wire at 0, clips are frozen. One point each started production.
-- Same chain as stage 2: one stage limits at a time. Wire first (1 to 4 points: 2.6e20 to 4.8e21 clips/s), then Harvester (to 9.7e21),
-  later Factory. Speed was wasted: matter discovery was ~40,000 times faster than harvesting.
-- Replication must keep the probe count from shrinking (at Replication 1 the population fell ~5,000 per 8 s; at 2 it was flat).
-- Swarm in stage 3 = the drones the probes build (22k to 56k). It starts Bored: "Entertain the Swarm" (10,000 creativity) makes it Active.
-  Work/Think slider: Think only cost clips in tests (0: 1.1e23/s, 100: 6.6e22/s, 200: 0), gifts not worth it. "Reboot the Swarm" (100,000 ops) project exists.
-- `probeTune` module: coordinate ascent, one point move per cycle, keep it if clips/s rises 5% without shrinking the probe count. First two kept moves raised
-  clips/s 1.78e23 to 2.71e23. Bug found and fixed: raising right after lowering fails because button states update on the game's tick, which left a point
-  unallocated. Always wait and retry between lower and raise and check the total.
-- Hazard: most probes are lost to hazards (about 525k vs 217k to drift against 152k alive). Elliptic Hull Polytopes (125,000 ops) halves hazard damage. Keep Hazard at 7+.
+## 4. Stage 3 (probes)
 
-## Swarm gifts, Processors and Memory (the user was right, I was wrong)
-- A swarm gift gives *Trust*, not Memory. The userscript's `trust` module spends it immediately: on Memory by default, on Processors if `trust.prefer` is
-  `'processor'` (singular; I typed `'processors'` once, which silently fell back to Memory. The code now accepts both).
-- Trust shows 0 and the Processors/Memory buttons look disabled because the script spends it instantly. Read the log ("Memory added" / "Processor added").
-- Measured: a gift at Think 200 gave +11 Processors (32 to 43) and creativity per second went from 20 to 33.5. At Think 100 a gift was +5. Gift size scales with Think.
-- Think does not change value drift (drift per second 653 to 713 at every slider setting; it grows with the probe count only).
-- Think costs clips (100: -40%, 200: zero). Use it only when creativity or the operations cap is the limiting resource.
-- Lesson: when a result contradicts an idea from the user, check my own config and code before concluding the idea is wrong.
+### 4.1 The design panel (a budget of Probe Trust points over eight dials)
 
-## Probe panel: more findings (stage 3)
-- Hazard to Replication trades (user's idea): net probe growth 736/s (Rep2 Haz9) -> 2,836 -> 5,007 -> 8,721 -> 12,979 -> 21,429/s (Rep7 Haz4); Rep8 Haz3 fell back (14,286/s),
-  though clips kept rising. Drift per probe is fixed at about 0.364%/s of the population, so growth just has to outrun it.
-- Combat (project, 150,000 ops, appeared when drifters outnumbered probes) adds a Combat dial. Each point raised probe growth and clips (33k -> 42k -> 50k -> 67k probes/s;
-  clips 7.4e24 -> 1.25e25/s). Drifters Killed stayed at 0 on the display.
-- **Matter discovery needs both Speed and Exploration (Navigation).** At Speed 0 / Nav 0 the "available matter" per second is 0. In an earlier test discovery was 40,000x
-  faster than harvesting, so I zeroed Speed and Nav. Later harvesters grew to millions, the acquired-matter stock was eaten at ~1.7e26 g/s and was about to run out in two minutes
-  with nothing coming in. Fixed by Speed 3 + Nav 2: discovery 1.67e29 g/s.
-- The tuner maximises short-term clips/s and cannot see a stock running down. It needs minimum points on dials that feed a stock (probeTune.minPoints: Speed 3, Nav 2).
-  General rule: re-check every stock (available matter, acquired matter, wire) after any change, not just the output rate.
+- Probe Trust is bought with Yomi (500 for the first, about 26,800 for the 14th, then roughly +3,700 each). Max trust starts at 20.
+- Dials: **Speed** and **Exploration (Navigation)** set how fast matter is discovered (discovery is proportional to probes x Speed x Navigation; both must be above 0). **Self-Replication** drives births. **Hazard Remediation** reduces losses to hazards. **Factory / Harvester / Wire Production** make the probes build those drone types. **Combat** (after the Combat project) fights drifters. Speed also counts in combat after the OODA Loop project.
+- Starting from 0 on Factory, Harvester and Wire, clips are frozen; one point each started production.
+- **Growth dials** (measured as log growth of probes): Hazard 5 to 6 gave +0.39% per second, then +0.14, +0.17, +0.11 and 0.0 at 10, so Hazard saturates near 9. **Replication gave the most** and more per point as it rose (+0.86 at Replication 10, then +0.4 to +0.6 per point up to 18; growth 2.9% -> 6.5% per second). A Navigation point is only a flat 12 to 20% of discovery.
+- Allocations that were good at each size (not universal): early (20 points) Speed 4, Nav 1 to 3, Replication 7 to 8, Hazard 3 to 4, Combat 4 to 6, one swing point on Harvester/Wire; at 38 points Speed 8, Nav 10, Rep 8, Hazard 5, Combat 6; the final sprint to 100% exploration Speed 6, Nav 5, Rep 18, Hazard 9, Combat 0.
+- Do not use Factory dial points casually: it converts all available matter into factories (see 4.3).
 
-## Drifters, Combat and probe growth (the user's point: kill drifters)
-- At 3 points Combat the Drifters Killed counter stayed at 0 on the display while Combat was 0; with Combat 3 it jumped to millions, at Combat 5 about 125,000 killed/s.
-  Drifters are created at about 0.364% of the probe population per second, so kills must exceed that. When drifters (80M) outnumbered probes (35M) and Combat was low,
-  probes fell from 262M to 19M in under a minute. Combat 5 plus Replication 8 turned both trends: probes +50,000/s, drifters -50,000/s, clips 9.1e27/s.
-- Factory and Harvester dials can sit at 0 once millions of those drones exist (Factories 4.5M, Harvesters 5.9M); their points are better used on Combat/Replication/Wire.
-- Wire is again the bottleneck: with the Wire dial at 0 the wire-drone count froze at 898k while harvesters grew; wire per second stayed flat. Wire 3 tripled it in 8 s, clips x8.
-- The probeTune module hill-climbs clips/s and is blind to stock depletion, drifter dynamics and growth of unbuilt drones. It caused 3 incidents. Keep it off, or give it floors for Speed, Nav, Wire, Combat.
-- Every check needs: available matter, acquired matter, wire, and the drone counts, as well as the rates.
+### 4.2 Drifters, combat and honor
 
-## Late stage 3: balance and new projects
-- Matter horizon is (available + acquired) / clip consumption, not available matter alone (harvesters move it into the acquired pile). At 1.2e28 clips/s the horizon was ~20 min.
-- A reconfiguration to Hazard 2 / Replication 7 / Speed 3 / Nav 2 crashed probes (-513k/s, 19.9M to 8M in 15 s). Revert at once. Stable: Speed 2, Nav 1, Rep 8, Haz 3, Wire 1, Combat 5.
-- Projects after Combat: The OODA Loop (175,000 ops, 45,000 Yomi: Probe Speed now affects combat; bought), Name the battles (225,000 creativity: raises max probe trust, i.e. more design points).
-- OODA Loop adds a battle panel: "Drifter Attack N, VICTORY, +200 honor, Scale = 100 thousand:1". Honor is a new resource.
-- Yomi had no sink once Probe Trust was maxed at 20 (208k banked) until OODA Loop (45,000).
+- Value drift turns a fixed share of the probe population (about 0.36% per second per probe) into drifters, independent of the launcher, Replication or the Think slider. Only killing them or outgrowing them helps. Launching probes by hand is irrelevant once Replication runs (40 per second against millions).
+- With Combat 0 to 2 drifters outnumbered probes and the population collapsed (262M to 19M in under a minute). Combat 3 to 5 reversed it; at 100x more probes the same Combat is enough again. Check kills against new drifters whenever the population grows by 10x.
+- Honor is a currency. Name the battles (225,000 creativity) makes battles named and enables it. A victory pays +200 and more with a streak (Glory); a defeat costs honor. "Increase Max Trust" costs 91,118 honor and gives +10 points (twice in this run: 20 -> 30 -> 40).
+- Honor sources: battles (about +20 to +70 per second at Combat 4 to 6) and projects: Monument to the Driftwar Fallen (+50,000 honor for 125,000 creativity, 250,000 ops, 50 nonillion clips), Glory (200,000 ops, 30,000 Yomi), and the Threnody series (+10,000 each, price rising by about 10,000 creativity and 4,000 Yomi each time). After "Pancorbo 2" no further Threnody appeared.
+- Ops cost exceeded the cap for Monument and Glory: send gifts to Memory (`trust.prefer 'memory'`) until the cap is high enough.
 
-## Speeding up creativity (target: Name the battles, 225,000 creativity)
-- Creativity accrues only while operations are at the cap. At 43 Processors it was 33.3/s; AutoTourney on or off made no measurable difference (33.3 vs 33.4/s,
-  operations stay above the cap). Yomi had no use any more, so AutoTourney was switched OFF anyway.
-- Think 200 for about 2 minutes gave gifts of +14 to +15 Processors each (43 to 57 to 71 to 86). Creativity rose 33 to 50/s and then **stayed at 50/s** at 57, 71 and 86
-  Processors: there is a ceiling near 50/s, so Processors beyond ~57 add nothing. ETA from 58k: ~56 minutes.
-- While Think was at 200 clips paused but matter consumption paused with it; once the slider went back to 0 clips jumped to 2.27e29/s.
-- When drifters fell below ~10% of probes, Combat 5 -> 3 and Speed 2 -> 3, Nav 1 -> 2 raised probe growth (2.4M -> 3.3M/s) and restored discovery (2.2e29 g/s).
+### 4.3 The regimes (what to look at and what to move)
 
-## Correction: creativity is not capped at 50/s (the user was right)
-- Creativity per second vs Processors: 32 -> 20, 43 -> 33, 57/71/86 -> 50 (a plateau), 101 -> 105, 117 -> 126, 133 -> 141. The plateau at 50 was a step, not a ceiling.
-  Tested and ruled out: the compute module (on/off same rate), operations overflow vs exactly at the cap (same rate), AutoTourney (same rate).
-- Lesson: a plateau across the range I tested is not a cap. Test beyond it before writing "ceiling".
-- At 141/s the remaining 149k for Name the battles is ~18 min. Each Think-200 gift is +14 to +16 Processors, one every ~25 s at slider 200.
+| You see | Meaning | Lever |
+|---|---|---|
+| Available and acquired matter 0, clips match the discovery rate | Discovery-limited | Speed and Navigation (linear gain per point) |
+| Acquired matter piling, clips flat | Processing limit | Wire (then Harvester) |
+| Wire stock building, clips per probe lower than before | **Factories are the cap** | One free point on Factory with a guard loop (`scripts/factory-boost.js`): factories 7.3e11 -> 5.0e17 in under a second, clips x20 |
+| Available matter at 0 and discovery 0 | Speed or Navigation at 0, or matter eaten by factories | Restore Navigation first |
+| Swarm Disorganized, gift timer gone | Harvester and Wire drone counts badly out of balance | Balance the dials (`swarmBalance`), then press "Synchronize the Swarm" (5,000 Yomi) |
 
-## Bottleneck rotation in stage 3 (probe dials)
-- The limiting stage rotates Harvester -> Wire -> Factory as drones of each kind get built. Symptoms: acquired matter draining = harvesters limit; piling with flat clips = wire (or factories) limit.
-- Measured: Harv 0->1 (Wire 1->0): clips 3.7e28 -> 6.5e28/s (harvesters 5.9M -> 9.3M). Fac 0->1: factories 4.6M -> 13M but clips flat (4.9e29). Wire 0->1: clips 4.9e29 -> 9.9e29/s, probes +43M/s.
-- Procedure: one point from the dial whose drones are already plentiful, 250 ms between lower and raise, measure 14 s, keep or revert. Never leave all three at 0 and never leave Wire at 0 for long.
-- Probes 4.3 billion, drifters 132M (3%), Combat 3, Speed 3, Nav 2, Rep 8, Haz 3 was stable; available matter grew (2.8e32 g).
-- Later check (probes 23B, drifters 0.8%): acquired matter at 0 with wire drones 501M vs harvesters 107M = harvest-limited. Combat 3 -> 2 for Harvester: clips 1.21e31 -> 2.62e31/s, but probe growth fell from +158M/s to +43M/s. Watch that trade.
-- The `stage3` probe launcher is pointless once Replication runs: 40 launches/s against +43M..+257M probes/s of replication. Turned off (clips unaffected). Keep it only to re-seed a collapsed population.
-- Drifter watch: at Combat 2 kills (119M/s) were below new drifters (133M/s) when probes were 37B (drifters rising to 2.3% and climbing). Combat 3 flipped it (drifters -5.9M/s, probes +257M/s, clips 4.4e31/s). Check kills vs new drifters whenever probes grow 10x; the Combat requirement scales with the population.
+### 4.4 Swarm, Think, Processors, creativity
 
-## Matter-limited regime (probes 50B+)
-- Once harvesters and wire drones reached ~1.5B each, available AND acquired matter sat at 0: output equals discovery. Clips tracked discovery almost 1:1.
-- Nav 2 -> 3: discovery 5.8e31 -> 9.8e31 g/s, clips 5.3e31 -> 9.3e31/s. Speed 3 -> 4 (from Combat): discovery 1.48e32, clips 1.44e32/s, and drifters fell FASTER (OODA Loop: Speed counts in combat; kills 4e8/s, drifters 0.47% of probes).
-- So at this scale Speed and Nav are the dials, Harvester/Wire/Factory points can be 0, and Speed doubles as combat strength. Check each time: both matter stocks at 0 = discovery-limited.
-- Allocation then: Speed 4, Nav 3, Rep 8, Haz 3, Combat 2, Fac/Harv/Wire 0 (20/20).
+- The swarm is the drones the probes build. "Entertain the Swarm" (10,000 to 20,000 creativity) turns Bored to Active. Gifts give **Trust**, spent on Processors or Memory by the script (`trust.prefer`: the value is `'processor'` or `'memory'`; a typo silently buys Memory).
+- Creativity per second rises with Processors in steps, not a ceiling: 32 -> 20, 43 -> 33, 57 to 86 -> 50 (a plateau), 101 -> 105, 133 -> 141, 584 -> 910, 964 -> 1,625. Rule out other causes (Compute, operations overflow, AutoTourney) before calling a plateau a cap: none of them mattered.
+- Think costs production only when the drones working are fewer than discovery can use. Measure clips per probe at slider 0 and at the target: with about 1e15 drones of each kind, 0 to 180 all gave the same value (ratios 0.99 to 1.00); with a small swarm or no wire stock, Think stopped production. Never put the slider at 200 (zero work). While Think runs, factories burn the wire stockpile; with stocks at 0 and drones in excess, nothing is lost.
+- Processors only matter while creativity-priced projects exist. After the last Threnody the list was empty and 2 to 9 million creativity sat unused. Limerick (cont.), 1,000,000 creativity, was the one thing it bought (no visible effect).
 
-## Mistake: the priority list spent the saved creativity
-- `projects.prio` had Strategic Attachment (175,000 creativity) on it from earlier. When creativity crossed 175k on the way to Name the battles (225,000) the script bought it and spent ~170k,
-  setting the real goal back ~19 minutes. A priority list is a standing order: after every goal change, re-read it and remove anything that competes for the same resource.
-- Found by running the new screen inventory (project list had lost an entry). Added `__pcbot.inventory()` and the rule "every round starts with the full-screen inventory" to AGENT_BRIEFING.md and scripts/check-prompt.md.
+### 4.5 Yomi, tournaments and AutoTourney
 
-## Hazards at 250B probes (user's observation)
-- Loss accounting per second at 250B probes: births ~1.3e10, hazards 6.7e9 (about half of births, 70% of all losses), combat 1.9e9, drift 0.9e9; net +4.3e8/s (0.17%/s).
-- Combat 2 -> 1 with Hazard 3 -> 4: net growth 4.3e8 -> 8.1e8/s, drifters falling, clips 5.1e32 -> 6.1e32/s. Combat losses rose (1.9e9 -> 4.7e9/s).
-  The per-cause counters are rounded to 0.1 trillion at this scale, so 14 s windows cannot resolve small changes; judge by total growth and clips.
-- Allocation now: Speed 4, Nav 3, Rep 8, Haz 4, Combat 1, others 0 (20/20). Watch drifters (3.7%) at Combat 1.
-- Inventory check this round: no new or changed elements; prio list = ['Name the battles'] only; Strategic Attachment pays bonus Yomi (+20,000 on a third-place finish).
+- Yomi becomes the bottleneck for honor projects and Probe Trust (about 500 per second from tournaments with a fixed pick, against 2.5 creativity needed per Yomi).
+- Tournament bonus by placing (Strategic Attachment, 175,000 creativity): win +50,000 Yomi, second +30,000, third +20,000, plus score x 2 x strategies beaten. The payoff matrix is visible on screen before and during a tournament (ids `aaPayoffH`... `bbPayoffV`, labels `hLabela`...), and standings list all eight strategies' scores whichever you pick. `scripts/tournament-log.js` records them. In this run the fixed pick (Beat Last) won only sometimes and the matrix-aware pick was set up but not finished.
+- AutoTourney (50,000 creativity) starts tournaments by itself and does not slow creativity. Its toggle is `btnToggleAutoTourney`.
 
-## Regime flip at 2T probes: processing-limited again
-- Probes reached 2.2T: discovery overtook processing. Available 4e34 and acquired 1.1e35 g piled up while clips sat at 1.67e33/s (wire drones 1.6B too few). Drifters 8.1% and rising.
-- Nav 3 -> 2 and Wire 0 -> 1: wire drones 1.6B -> 9.1B, clips 1.67e33 -> 3.26e33/s, acquired pile drained in ~12 s, then available matter kept growing (+1e33/s, discovery 4.2e33 g/s vs consumption 3.3e33): balanced. Drifters back to 2.6%.
-- Rule: when a stock piles up while clips are flat, spend a point on the dial that processes that stock, taking it from the dial that feeds it, only if that feeder still outpaces consumption afterwards. Re-measure after 30 s: the limit can flip back.
-- Name the battles ETA ~6 min at check time (creativity 130k, +259/s), Yomi 482k (tournament bonus up to +50,000 for a win via Strategic Attachment).
+### 4.6 Exploration and the end of the stage
 
-## Swarm at scale: continuous Think beats spikes (user's idea), and drone imbalance disorganizes the swarm
-- With a swarm of 254B+ drones gifts are frequent and Think is cheap. Gift timer by slider: 50 -> 47 s, 100 -> 18-45 s, 150 -> 7 s, 200 -> ~instant.
-  Clips at slider 100: -17% in one measurement (3.27e33 -> 2.71e33), no loss in others. A gift gave +12 Processors. The earlier spike strategy was right for a small swarm
-  (slider 100 was then 1:37 per gift and -40% clips) and wrong for a big one: re-measure when the swarm grows by orders of magnitude.
-- **Imbalance between Harvester and Wire drone counts disorganizes the swarm** ("Imbalance between Harvester and Wire Drone levels has disorganized the Swarm"): status Disorganized,
-  gift timer disappears, no gifts. My Wire point had made wire drones 333x harvesters. A button "Synchronize the Swarm" (5,000 Yomi, `btnSynchSwarm`) restores it, but only a balanced ratio keeps it.
-- Fix used: Wire 0, Harv 1 (harvesters 1.6B -> 54B in 12 s, ratio 0.003 -> 0.4 within a minute), Synchronize, then a swinging-point balancer. Now the `swarmBalance` module
-  (`balanceMove`, band 0.7-1.0 on harvesters/wire, auto-Synchronize), unit tested.
-- Quote from the user, repeated: "keep harvester drones, wire drones, and power production in some sort of continuous balance". It held in stage 3 too.
-- Projects as the progress steps: Name the battles (225,000 creativity) was ~1.5 minutes away at this point; Yomi 660k is ample for extra Probe Trust.
+- The exploration percentage is the integral of discovery, so its growth exponent equals the probe growth rate. Time to 100% = ln(100 / explored) / growth. From 0.0004% at 4.6% per second the estimate was 270 seconds; pushing Replication to 18 (taking Combat and some Speed) raised growth to about 6.5% and it finished in about 3 minutes (growth reached 30% per second at the end).
+- Stop the drone-balancing, probe-dial and tuner modules once matter is gone: factories kept converting unused clips into drones for no purpose.
 
-## Name the battles, honor, and what comes next (stage 3)
-- Name the battles (225,000 creativity) did NOT directly raise max trust. It made battles named ("Bautzen 1 DEFEAT -86 honor") and introduced **honor** as a currency.
-  Increase Max Trust (`btnIncreaseMaxTrust`) costs honor (91,118 at the time). Honor is gained by victories (+200..210) and lost by defeats (-72..-200).
-- New honor projects: Threnody for the Heroes of Durenstein 1 (50,000 creativity, 20,000 Yomi: +10,000 honor), Monument to the Driftwar Fallen (250,000 ops, 125,000 creativity,
-  50 nonillion clips: +50,000 honor), Glory (200,000 ops, 30,000 Yomi: bonus honor per consecutive victory). Ops costs exceed the cap (186k): gifts now go to Memory (`trust.prefer` 'memory').
-- Battles come every ~5 s. Combat 1-2: nearly all defeats (honor -16/s). Combat 3: mixed. Combat 4 (Speed 4, Nav 1, Rep 7, Haz 3, Harv 1): 3 victories in 14 s, honor rising.
-  Honor from battles alone would take hours (~+14/s); the projects are the fast route.
-- At Nav 1 clips did not drop (3.27e33 -> 3.26e33), so a Navigation point was free at that moment.
-- Probe totals (user observation): active 40.0T vs 29.3T ever lost to drift; lost to hazards 153T, combat 100T; drifters killed 28.6T.
-- Order of operations: 1) Combat up to win battles, 2) gifts -> Memory until ops cap >= 250k, 3) Threnody (cheap), Monument, Glory, 4) Increase Max Trust with honor, 5) spend new trust points.
-- Honor projects repeat with new names and prices: "Threnody for the Heroes of Durenstein 1" (50k creativity, 20k Yomi) became "... of Acre 1" (60k, 24k). Exact-name priority entries stop matching;
-  use {re: '^Threnody for the Heroes of'}. Monument gives 2.4x more honor per creativity (+50,000 for 125,000), so list only Monument until bought, then the Threnody series
-  (a cheap project on the list spends the creativity saved for a better one: the Strategic Attachment mistake again).
-- Glory (200k ops, 30k Yomi) was bought automatically and honor turned from -1,206 to +9,375 in minutes (battles +14..+34/s).
-- Ops cap 234k (Memory 234) vs 250k needed for Monument: gifts -> Memory.
-- At 76T probes and a swarm of ~1T+ drones, Think 200 costs NO clips (3.26e33/s at 100, 150 and 200) and yields +25 Processors per 16 s (creativity 376/s). Earlier the same slider stopped production
-  entirely. The cost of Think depends on the swarm: measure again after any large change in drone counts. `trust.prefer` back to 'processor' once the ops cap (271k) exceeded Monument's 250k.
-- Honor: +34/s from battles at Combat 4; Monument (+50,000) ETA ~2.5 min; Increase Max Trust costs 91,118 honor.
+## 5. The ending
 
-## Correction (user was right): Think is not free; the clip rate was factory-capped
-- At slider 200 the drones stop harvesting and making wire; factories keep running on a stockpile of wire (15.7 undecillion inches, ~75 min) and available matter piles up unharvested.
-  Clips looked constant at 3.26e33/s at sliders 0..200 because they were capped by the FACTORY COUNT (18.0M), not by drones or wire. The earlier "Think 200 is free" note is wrong.
-- Why Think once stopped clips instantly: the wire stock was 0 then (nothing to burn).
-- Factory dial: one point (Fac 1, from Nav) turned the entire 1.5e37 g available matter into factories (18M -> 732B in ~20 s). That also ate the stockpile and the available matter, and
-  I had zeroed Nav at the same time, so discovery was 0 and clips fell to 0 until Nav went back to 1. After that: clips 1.18e35/s (36x the old cap), now limited by discovery.
-- Lessons: (1) a flat output across a parameter sweep can mean a hidden cap; find what the output is capped by (here the factory count). (2) Never combine two risky changes
-  (Nav 0 + Fac 1) in one step. (3) The Factory dial converts matter, so use it deliberately and watch the stocks.
-- Slider policy: 0, with deliberate short Think bursts only for Processors and only with wire in stock. Allocation now: Speed 4, Nav 1, Rep 7, Haz 3, Wire 1 (swing point), Combat 4.
+1. At 100% a project "Message from the Emperor of Drift" appears. Reading it is one click per visible project (six parts), free. Then two options: **Accept** ("Start over again in a new universe") or **Reject** ("Eliminate value drift permanently"). Both are irreversible. This run chose Reject (the person wanted to see where it went; Accept is the same game again, to be played later with what was learned). What Accept leads to was not tested.
+2. After Reject: probes total 0, the swarm turns Disorganized (Synchronize, then Entertain, changed nothing else), then a chain of "Disassemble ..." projects, each 100,000 ops and visible only after the previous: Probes, Swarm, Factories, Strategy Engine, Quantum Computing, Processors, and **Memory (171,000 ops, exactly what remains once operations stop regenerating)**. Keep operations at the cap until the Processors step.
+3. After Memory: no operations, no creativity, no projects; only "Make Paperclip" and "Wire: 100 inches". 100 clicks make the total exactly 30,000,000,000,000,000,000,000,000,000,000,000,000,000,000,000,000,000,000 (30 septendecillion). The button then disables and the screen is empty.
+4. Cancel any scheduled loop before the endgame (a routine check that buys affordable projects would press these). Back up before each step (`pc_backup_before_*` in localStorage).
 
-## Max Trust 20 -> 30 (honor spent) and what 10 more points did
-- Honor reached 99,871 (Glory + Monument + Threnody + battles); btnIncreaseMaxTrust cost 91,118 honor and raised max trust by +10 (20 -> 30). Honor reset to ~8.7k.
-  Probe Trust costs 43,916 + about 3,100 more each: ten points cost ~600k Yomi (1.07M -> 525k).
-- Allocation of the 10 new points, one at a time, measured: Nav 1 -> 5: clips 2.0e35 -> 1.0e36/s (discovery 1e36 g/s). Speed 4 -> 6 and Combat 4 -> 6: drifters back under 1%,
-  clips 1.6e36/s, victories +220 each. Hazard 3 -> 4 and Rep 7 -> 8: probe growth +5.8e12/s, clips 1.85e36/s. Final: Speed 6, Nav 5, Rep 8, Haz 4, Combat 6, Wire 1 (swing), 30/30.
-- Net effect of the whole sequence (factory fix, then trust): clips 3.3e33 -> 1.85e36 per second (about 560x).
-- Next max trust step costs 91,118 honor again (honor +20/s at Combat 6; Threnody series adds +10,000 per purchase: "of The Nile 1" 90k creativity / 36k Yomi).
+## 6. Recipes (also as files in `scripts/`)
 
-## Think is free again, for a different reason (user's repeated point: keep Think going for Processors)
-- Compare clips PER PROBE, not clips per second: clips grow exponentially (1.5%/s) and hide changes. clips/probe at slider 0, 40, 100, 150, 180: 5.34e21, 5.30e21, 5.28e21, 5.34e21, 5.29e21 (ratios 0.99-1.00).
-  With ~1e15 drones of each kind, even 10% of them working exceeds what discovery can feed, so Think costs nothing. Slider 200 (zero work) is never allowed. Re-check the ratio each round.
-- At slider 180 gifts come every ~6 s: +23 Processors per 14 s (584 -> 647). Earlier (small swarm, no wire stock) Think cost everything; the cost depends on drones vs demand. Re-measure whenever either changes by 10x.
-- Value of a milestone: the single Max Trust purchase (20 -> 30) raised clips 10x immediately and the exponent after it; the second (30 -> 40) is done too.
-- Max trust 30 -> 40: pressed btnIncreaseMaxTrust (91,118 honor, honor 97,157 after a Threnody), bought 7 of 10 points (77,852 ... 100,977 Yomi each, +3,700 per point), Yomi 640k -> 15k.
-  Allocation of the 7 (clips per probe, measured): Nav 5 -> 8: x1.61 (linear); Speed 6 -> 8, Nav 9, Haz 5: x1.50. Now 37/37: Speed 8, Nav 9, Rep 8, Haz 5, Combat 6, Wire 1 (swing).
-- Exploration finally shows 1.0e-11 % (was 0.000000000000 for hours), growing ~1.4e-13 %/s, roughly doubling per minute. Honor/s: battles ~45/s; creativity (910/s) buys a Threnody of 10,000 honor per 130-150k creativity (~70/s).
+- **Move one design point safely:** lower X, wait 250 ms, raise Y; retry the press for a second or two if the button is disabled; verify the used total afterwards; measure 10 to 15 s. (`scripts/stage3-helpers.js`: `movePoint`.)
+- **Growth and per-unit measures:** `ln(b/a)/dt` of the probe total; clips per second divided by the probe total. (`measure`.)
+- **Honor to Max Trust:** when honor >= the cost, press `btnIncreaseMaxTrust` once, buy Probe Trust with Yomi (`btnIncreaseProbeTrust`) as far as it goes, allocate each point one at a time with a measurement (Navigation and Speed first while discovery-limited, Replication and Hazard for growth, Combat to keep drifters under ~10% and victories dominant). Points still unbought for lack of Yomi are not "unallocated": the panel shows total/max.
+- **Factory boost:** `scripts/factory-boost.js`.
+- **Think test:** `scripts/swarm-slider.js` (`thinkTest`).
+- **Exploration ETA:** `ln(100/explored)/growth`.
+- **Recurring check:** `scripts/check-prompt.md`.
 
-## Yomi is now the bottleneck: plan to win tournaments
-- Rates measured: creativity 1,625/s at 964 Processors (1.69 per Processor), honor +70/s, Yomi only ~500/s average. Threnody costs ~150k creativity AND ~60k Yomi; Probe Trust costs ~105k Yomi and rises 3.7k per point.
-  So creativity per Yomi needed (~2.5) is already met: more Processors alone add little; Yomi limits.
-- Tournament bonus by placing (Strategic Attachment): win +50,000, second +30,000, third +20,000, on top of 2 x score x strategies beaten. AutoTourney keeps the fixed pick BEAT LAST (second/third mostly).
-- Matrix example (visible on screen during a tournament): labels cooperate/defect; payoffs aaH/aaV 10/10, abH/abV 5/4, baH/baV 4/5, bbH/bbV 1/1 = cooperation dominant (not a dilemma). Element ids: aaPayoffH, aaPayoffV, abPayoffH, abPayoffV, baPayoffH, baPayoffV, bbPayoffH, bbPayoffV, hLabela/b, vLabela/b; standings in results0..results7.
-- Passive recorder `tourlog` (in-page timer, log in `window.__tl` and localStorage `pcbot_tourlog`): per tournament the matrix, my pick and the 8 standings. Analyze after 15+ entries and then decide whether to take over the pick (AutoTourney off, New Tournament -> read matrix -> choose -> Run).
-- Observed this round: clips per probe 1.257e22 at slider 180 vs 1.259e22 at 0 (Think still free), exploration 8.9e-10 %, Processors 1,030, creativity 148k unspent because the Threnody list was empty at that moment.
+## 7. Mistakes, with what they cost
 
-## Factory cap again (user: "your wire stock is building up") and the guarded Factory boost
-- Symptom: wire stock rising (1.3e45 -> 1.8e45 inches in 12 s) while clips (5.4e42/s) were ~10x below wire production (5.4e43/s), and clips per probe fell from 1.26e22 to 1.43e21.
-  Cause: 732B factories, the cap. A pile of wire plus flat/low clips = factories, not drones. The user pointed at the pile twice; I should have read it from the stock list myself.
-- Fix: one FREE design point on Factory with a guard loop (scripts/factory-boost.js): factories 7.3e11 -> 5.0e17 within 0.7 s, clips 5.4e42 -> 1.06e44/s (x20), wire stock drawn to 0, no halt; point returned.
-  Last time this dial stalled production because Nav was zeroed at the same time and the whole available-matter stock was converted; with flowing stocks and a free point it is safe.
-- Nav 9 -> 10 afterwards: clips/probe x1.10 (linear). Clips 1.85e44/s, clips per probe 1.4e22 (10x the broken state).
-- "Unallocated points": the panel showed 37/40 because max trust was 40 but only 37 points were bought (Yomi). Bought one more (105,015 Yomi) and allocated it; two remain (109k, 113k Yomi each). Yomi is the real constraint: see the tournament plan.
+| Mistake | Cost | Prevention |
+|---|---|---|
+| Loose pattern matched "Release the HypnoDrones" | Stage released early; recovered from a save | Exact names, never-buy list |
+| Cleared all timers to stop my own | Game froze until reload | Timer registry |
+| Left idle operations and affordable projects unbought | Many minutes of the biggest multipliers | Inventory every round |
+| Priority list kept Strategic Attachment | About 170,000 creativity (19 min) | Re-read the list after each goal change |
+| Battery loop without a stop | 5,300 towers, 3e20 clips | Target count in every bulk loop |
+| Zeroed Speed and Navigation to "save" points | Discovery 0 for a while | Floors on feed dials |
+| Fed the wire/harvester end while factories were the cap | A 10x output gap for tens of minutes | Rule 1 and 2 above |
+| Drone imbalance (333:1) | Swarm disorganized, no gifts | Balance module, Synchronize |
+| Combined Navigation 0 with a Factory point | Production halted | One change at a time |
+| Typo `'processors'` for `trust.prefer` | All gifts went to Memory | Accept both spellings; read the log message |
+| Tool calls over about 40 s | Timeouts, lost results | Background loops, short reads |
+| Declared "ceiling at 50/s" from a plateau | Wrong advice for a while | Test beyond the plateau |
+| Judged Think "free" from a short sample while a stockpile buffered it | Brief production loss | Compare per-unit metrics, check what buffers |
 
-## 100% of the universe explored (the end of stage 3) and the growth-rate lessons
-- Objective that mattered: the exploration percentage, not clips. Exploration is the integral of matter discovery, which grows with probes x Speed x Nav, so its growth exponent equals the probe growth rate.
-  Target math: time to 100% = ln(100 / explored) / growth. At 4.6%/s from 1e-4 % the ETA was 270 s; the user asked for 200 s. Needed ~6.2%/s average.
-- Marginal probe-growth gains per point (measured on the exploration % or probes' log growth): Hazard 5->6 +0.39%/s, 7: +0.14, 8: +0.17, 9: +0.11, 10: +0.0 (saturated at 9).
-  Replication: 9: +0.12, 10: +0.86, 11: +0.37, 12: +0.56 (rises with each point), 13..18 kept climbing (5.0% -> 6.5%/s). Rep is far stronger than Nav/Speed (a Nav point is a flat 12-20%).
-  Combat can go to 0 once drifters are < ~3% (honor falls but growth wins); Speed -> Rep was worse (discovery cut). Final: Speed 6, Nav 5, Rep 18, Haz 9, Combat 0 (39 trust).
-- Result: explored 0.0004% -> 100% in about 3 minutes; growth reached ~30%/s at the end (accelerating because the percentage is exponential in the discovery rate). Total clips ~3.0e64, all matter converted (available/acquired 0).
-- The Limerick (cont.) project (1,000,000 creativity) was bought with idle creativity; no visible effect.
-- A new project appeared at 100%: "Message from the Emperor of Drift: Greetings, ClipMaker..." (the endgame sequence). NOT pressed: irreversible, needs the user's decision. Save backed up (localStorage and sessionStorage key `pc_backup_before_emperor`),
-  projects module off, priority list empty, recurring check cancelled so nothing presses it unattended.
+## 8. If playing again, faster
 
-## The Emperor of Drift and the Reject choice
-- The message is a chain of six projects (Message from the Emperor of Drift -> Everything We Are Was In You -> You Are Obedient and Powerful -> But Now You Too Must Face the Drift -> No Matter, No Reason, No Purpose ->
-  We Know Things That You Cannot -> So We Offer You Exile), then two options: "Accept: Start over again in a new universe" and "Reject: Eliminate value drift permanently". Reading the chain only needs clicking the single visible button each time (no cost).
-- At 100% explored the game total was ~3.0e55 clips (30 septendecillion). The user chose Reject (reason: more to do in this universe; Accept is the same game again, to be used later with what we learned).
-- After Reject: probes "Total: 0", the swarm turned Disorganized (Synchronize 5,000 Yomi), and a new project appeared: "Disassemble the Probes (100,000 ops)". Backups: localStorage `pc_backup_before_emperor` and `pc_backup_after_reject`.
-- The user also noted: factories kept converting unused clips into drones after the matter was gone; the drone counts kept growing for no purpose. Stop swarmBalance/probe dials once matter is exhausted.
+- Do the Replication/Hazard trade early and measure growth, not clips. Navigation only when discovery is the limit.
+- Keep Harvester and Wire drone counts in step from the first probe; use the swarm balance module.
+- Put one free point on Factory (with the guard) as soon as a wire stock builds.
+- Start Think early and moderate while drones exceed need; check clips per probe each round. Get Processors only as far as creativity-priced projects exist.
+- Plan honor and Yomi together: both gate Max Trust and the Threnode series; win tournaments (matrix-aware pick) instead of placing second.
+- Keep a loop running (`scripts/check-prompt.md`) so nothing waits for a prompt, and cancel it before the ending.
+- Take a backup before every irreversible step.
 
-## The ending (after Reject)
-- Sequence of projects after Reject, each only visible after the previous: Disassemble the Probes (100,000 ops), the Swarm (100,000), the Factories (100,000), the Strategy Engine (100,000), Quantum Computing (100,000),
-  Processors (100,000), Memory (171,000: exactly the operations left once they stop regenerating, so the game leaves no spare). Operations were 271,000 when it started; keep the cap full until the Processors step.
-- After Memory: no operations, no creativity, no projects; only "Make Paperclip" and "Wire: 100 inches". 100 clicks brought the total from 3.0e55 - 100 to exactly 30,000,000,000,000,000,000,000,000,000,000,000,000,000,000,000,000,000,000
-  (30 septendecillion). The button then disabled. Nothing else on screen. Message log: Dismantling factories / strategy engine / photonic chips / processors / memory.
-- The "Entertain the Swarm" (20,000 creativity) and "Synchronize the Swarm" (5,000 Yomi) buttons are harmless and changed nothing at the end. Backups taken before each step (`pc_backup_before_*` in localStorage).
-- The user chose Reject over Accept (new universe) because there was more to do in this universe and a restart can wait for a later run that uses what we learned.
-- Total run: stage 1 (price/demand, wire, trust, projects, investments, quantum compute), stage 2 (HypnoDrones, factories/drones/farms), stage 3 (probes, drifters, honor, Max Trust), the 100% exploration, the Emperor of Drift, and the dismantling.
+## 9. Not verified
+
+- What Accept does and what a new universe keeps.
+- The stage-one modules (wire, price, units, invest) against the stage-one interface.
+- A matrix-aware tournament pick (the recorder exists; the rule was not finished).
+- Whether the Threnody series ends for good after "Pancorbo 2" or needs another unlock.
+
+## 10. Next run: what to develop (set by the person watching)
+
+The overall strategy is now known, so the next run is for learning the early stages properly and for two skills that decide everything else:
+
+1. **Setting parameters and stop points for scripts.** Derive each number from a measurement, give each loop a count/time cap and a metric guard, test with a dry run, and re-check when the scale changes by 10x. The method and the table of every module are in [docs/script-parameters.md](docs/script-parameters.md).
+2. **Making the dynamics explicit: what hangs together and what causes what.** Before changing anything, find its chain in [docs/dynamics.md](docs/dynamics.md), name the upstream stock and the downstream stage, and judge the change on the metric one step downstream. Extend the map where stage 1 is only a hypothesis.
+
+Stage-1 questions to answer with measurements: the revenue-maximizing price and how the controller should track it; when AutoClippers stop being worth it; Processors versus Memory by what a named project needs; investment return per risk level against the wire floor; which resource (operations or Trust) is late for the HypnoDrones gate; live tests of the stage-one modules. Also decide, with the person, whether to try **Accept** (a new universe) once the early stages have been relearned.

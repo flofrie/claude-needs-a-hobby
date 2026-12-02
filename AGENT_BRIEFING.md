@@ -65,6 +65,21 @@ An agent only acts while a turn is running. Between turns nothing is watching, s
 - Put the stage-ending and irreversible rules inside the loop prompt itself, because each wake-up starts with little memory of the conversation.
 - Write down what the loop learns in `PLAYBOOK.md` so the next run starts further ahead.
 
+## Lessons from a full run (generic)
+
+- **A flat result is a hidden cap.** If the output does not change across a sweep of a parameter, find what it is capped by before calling the parameter free or useless. Look at the piles: a stock that builds up means the stage after it is the limit.
+- **A plateau is not a ceiling.** Test beyond the range you tried (creativity looked capped at 50 per second across 57 to 86 Processors and then doubled at 101). Rule out your own scripts and the obvious causes first.
+- **Use per-unit metrics when things grow exponentially** (output per probe, log-growth rate). Raw rates hide small changes under the growth.
+- **The limit moves after every fix.** Re-test every stage in the chain after each change, and keep a short list of the stocks you read each round.
+- **Check what buffers an experiment.** A cost can look zero because a stockpile or an excess of capacity absorbs it (Think cost nothing while drones exceeded need, then did again when they did not). Repeat tests when scale changes by 10x.
+- **One risky change at a time, with a way back.** Never combine two changes that can each stop production; never zero a feed. Write the revert rule before the test.
+- **Bulk actions need a target count and a stop.** A loop that "buys while affordable" can spend far more than intended.
+- **Standing orders (priority lists, scheduled loops) keep acting after the goal changes.** Re-read them after every change of goal, and cancel loops before irreversible endings.
+- **Taking the user's repeated remark seriously pays.** Several of the biggest gains came from a short message ("your wire stock is building up", "you have unallocated points", "more processors", "growth, not clips"). Check it against the screen first; if you find your own setup was wrong (a typo, a list entry), say so.
+- **Distinguish unbought from unallocated, and check your own configuration before doubting an idea.** The gifts "only gave Memory" because of a one-letter setting.
+- **Tool limits shape the method.** A single call must stay short (about 30 seconds); long measurements run in the background and are read in short calls. Some tools filter output: if a call is blocked, check the page state before repeating it.
+- **At the end: stop automation, back up, press one irreversible thing at a time, read the screen after each.** Read a message chain one click at a time and stop when options appear.
+
 ## Safety net and communication
 
 - Learn early how the game saves progress. Keep a backup copy before risky steps, and verify the save is current before closing anything.

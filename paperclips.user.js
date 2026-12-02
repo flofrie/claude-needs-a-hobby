@@ -14,7 +14,7 @@
  *    and CLICKS on-screen buttons / sets on-screen dropdowns, the way a person would.
  *  - It never calls the game's own functions, never edits game variables or saved data,
  *    and never clears timers it did not create (all its timers live in PC.timers).
- *  - Actions that cannot be undone are listed in HARD_NEVER and are never clicked
+ *  - Actions that cannot be undone (stage release, endgame choice, Disassemble steps) are listed in HARD_NEVER and are never clicked
  *    automatically. A person (or an agent, deliberately, with a screenshot check) does those.
  *
  * Tuning: everything that depends on scale lives in the config (PC.cfg). Change it live with
@@ -26,7 +26,9 @@
   'use strict';
 
   // ---------- configuration ----------
-  const HARD_NEVER = ['Release the HypnoDrones']; // irreversible; edit this file on purpose to change
+  // irreversible steps: never bought by the script (the user or agent presses them by hand, after a backup and a decision):
+  // the stage-one-to-two release, the endgame message, the Accept/Reject choice and every Disassemble step of the ending.
+  const HARD_NEVER = ['Release the HypnoDrones', 'Message from the Emperor of Drift', { re: '^Disassemble' }, { re: '^(Accept|Reject)\\b' }]; // edit this file on purpose to change
   const DEFAULTS = {
     modules: { wire: true, compute: true, trust: true, projects: true, price: false,
                tournaments: false, invest: false, units: false, stage2: false, stage3: false, probeTune: false, swarmBalance: false },

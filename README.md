@@ -8,6 +8,10 @@ See https://www.decisionproblem.com/paperclips for a wonderfully addictive take 
 
 This is meant to be played as a collaboration. The agent plays the game in the browser while the user watches, and the user gives ideas, questions and nudges along the way (try a different price, what does that button do, why are you not using X). The agent treats each of those as a hypothesis to test against data, answers honestly, including when it disagrees or finds it made a mistake, and keeps playing between messages. Many of the biggest gains in the first run came from a user remark that sent the agent back to look at something it had stopped paying attention to.
 
+## What came of it
+
+One complete run, from the first paperclip to the last: all three stages, 100% of the universe explored, the Emperor of Drift (Reject), the dismantling, and the final 30 septendecillion paperclips. The lessons, with numbers and mistakes, are in `PLAYBOOK.md`; the next run is planned in its section 10.
+
 ## Technically
 
 A Tampermonkey userscript for https://www.decisionproblem.com/paperclips/ that handles the fast, repetitive parts of the game so an agent (or a person) can spend attention on the parts that need judgment. A skill and rules for the agent to play.
@@ -43,7 +47,10 @@ Modules are switched on and off in the panel, or with `__pcbot.set('modules.pric
 | tournaments | off | Runs strategy tournaments when operations are high enough, choosing the newest strategy. |
 | invest | off | Keeps surplus funds deposited at the configured risk level. |
 | units | off | Stage one: when wealth is large relative to a unit's price, withdraws, buys while the price stays under wealth divided by a ratio, redeposits. |
-| stage2 | off | Stage two: keeps power ahead of demand, keeps drones in ratio with factories, adds factories when power allows. |
+| stage2 | off | Stage two: `mode 'spend'` keeps power ahead of demand, buys harvester and wire drones in step with the biggest affordable batch, then factories (`factoriesFirst` once matter is gone). |
+| stage3 | off | Stage three probe launcher (irrelevant once Replication runs; keep off). |
+| swarmBalance | off | Stage three: keeps Harvester and Wire drone counts in step with one swinging design point and presses "Synchronize the Swarm" if the swarm disorganizes. |
+| probeTune | off | Stage three: hill-climbs design points on clips per second. **Do not run unattended** (blind to stocks and drifters). |
 
 Turn on `stage2` once you are in the second stage, and `price` or `units` in the first. They are off by default so that nothing spends resources before someone has chosen to let it.
 
@@ -65,14 +72,14 @@ Project names are matched exactly (case-insensitive) after cutting the text at t
 ## Safety rules built into the script
 
 - All timers are registered in `__pcbot.timers`. `stopAll()` clears only those. Never clear all timers on the page; that stops the game's own loops. This happened once during development and the game stopped progressing.
-- `HARD_NEVER` lists projects that are never bought automatically (currently "Release the HypnoDrones", a one-way step). Changing it means editing the file on purpose.
+- `HARD_NEVER` lists projects that are never bought automatically: "Release the HypnoDrones", the endgame message, the Accept/Reject choice and every "Disassemble ..." step. Changing it means editing the file on purpose.
 - Each module runs inside a try/catch, logs its first few errors, and cannot stop the others.
 
 ## Tests
 
-`node tests/test.js` runs the pure decision functions (project matching, price control, stage-two purchasing, wire buying). The DOM parts were tested live against the game in stage two: Compute triggers, project buying, Trust spending, and stage-two purchases.
+`node tests/test.js` runs 12 tests of the pure decision functions (project matching and the never-buy list, price control, stage-two purchasing, the probe tuner, swarm balance, wire buying). The DOM parts were tested live against the game in stage two: Compute triggers, project buying, Trust spending, and stage-two purchases.
 
-Not tested live, because the saved game is already past stage one: `wire`, `price`, `invest`, `units`, and `tournaments` against the stage-one interface. They are ports of scripts that ran in the game before this helper was created.
+Not tested live, because the saved game was already past stage one: `wire`, `price`, `invest`, `units` and `tournaments` against the stage-one interface. The consolidated stage-three console helpers (`scripts/stage3-helpers.js`) were assembled from calls that ran live, but the file itself was written after stage three had ended and has only been syntax-checked. They are ports of scripts that ran in the game before this helper was created.
 
 ## Known limits
 
@@ -83,10 +90,14 @@ Not tested live, because the saved game is already past stage one: `wire`, `pric
 
 ## Files
 
-- `paperclips.user.js`: the userscript.
+- `paperclips.user.js`: the userscript (modules, `inventory()`, never-buy list).
 - `tests/test.js`: unit tests for the decision functions.
 - `tools/serve.sh`: local server for installing or loading the script.
-- `AGENT_BRIEFING.md`: meta-level instructions for an agent that plays the game.
-- `PLAYBOOK.md`: what was measured while playing Universal Paperclips (stage 2, projects, swarm, tournaments).
-- `scripts/check-prompt.md`: the recurring check prompt for a scheduled loop, so the agent stays attentive between turns.
-- `scripts/tournament-collector.js`, `scripts/swarm-slider.js`: console snippets for strategic modeling data and the swarm slider.
+- `SKILL.md`: the skill entry point (how to start, the method, what is where).
+- `AGENT_BRIEFING.md`: working rules for an agent that plays an unfamiliar game, including the lessons from a full run.
+- `PLAYBOOK.md`: Universal Paperclips, organized: the route, rules that held in every stage, stage-by-stage numbers, the ending, recipes, mistakes, a faster route, and what to develop next.
+- `docs/dynamics.md`: the causal map (what depends on what) for each stage.
+- `docs/script-parameters.md`: how to choose parameters and stop points for scripts, module by module, with the experiment protocol.
+- `docs/run-log.md`: the chronological notes behind the playbook.
+- `scripts/check-prompt.md`: the recurring check prompt for a scheduled loop (common part and per-stage additions).
+- `scripts/stage3-helpers.js`, `scripts/factory-boost.js`, `scripts/tournament-log.js`, `scripts/swarm-slider.js`, `scripts/tournament-collector.js`: console helpers and recorders.

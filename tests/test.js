@@ -31,6 +31,16 @@ t('pickProject follows priority, skips disabled/avoid, never picks HARD_NEVER', 
   assert.strictEqual(h.pickProject(b, [], [], h.HARD_NEVER), null);                                 // empty prio buys nothing
 });
 
+t('HARD_NEVER blocks the irreversible steps even when they are on the priority list', () => {
+  const names = ['Release the HypnoDrones', 'Message from the Emperor of Drift', 'Accept Start over again in a new universe', 'Reject Eliminate value drift permanently',
+                 'Disassemble the Probes', 'Disassemble Memory', 'Threnody for the Heroes of Acre 1'];
+  const btns = names.map(name => ({ name, disabled: false }));
+  const prio = [{ re: '.*' }];                         // worst case: a catch-all pattern
+  assert.strictEqual(h.pickProject(btns.slice(0, 6), prio, [], h.HARD_NEVER), null);
+  assert.strictEqual(h.pickProject(btns, prio, [], h.HARD_NEVER).name, 'Threnody for the Heroes of Acre 1');
+  assert.strictEqual(h.pickProject([{ name: 'Acceptable Losses', disabled: false }], prio, [], h.HARD_NEVER).name, 'Acceptable Losses'); // word boundary, not a prefix match
+});
+
 t('priceDecision raises only when stock is gone and output sells; lowers when stock piles up', () => {
   const c = h.DEFAULTS.price;
   assert.strictEqual(h.priceDecision({ sold: 100, prod: 100, unsold: 1000 }, c), 'raise');
