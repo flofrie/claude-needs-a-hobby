@@ -148,3 +148,8 @@ Facts below were measured in play, not assumed. Numbers are from one run; treat 
 - Nav 2 -> 3: discovery 5.8e31 -> 9.8e31 g/s, clips 5.3e31 -> 9.3e31/s. Speed 3 -> 4 (from Combat): discovery 1.48e32, clips 1.44e32/s, and drifters fell FASTER (OODA Loop: Speed counts in combat; kills 4e8/s, drifters 0.47% of probes).
 - So at this scale Speed and Nav are the dials, Harvester/Wire/Factory points can be 0, and Speed doubles as combat strength. Check each time: both matter stocks at 0 = discovery-limited.
 - Allocation then: Speed 4, Nav 3, Rep 8, Haz 3, Combat 2, Fac/Harv/Wire 0 (20/20).
+
+## Mistake: the priority list spent the saved creativity
+- `projects.prio` had Strategic Attachment (175,000 creativity) on it from earlier. When creativity crossed 175k on the way to Name the battles (225,000) the script bought it and spent ~170k,
+  setting the real goal back ~19 minutes. A priority list is a standing order: after every goal change, re-read it and remove anything that competes for the same resource.
+- Found by running the new screen inventory (project list had lost an entry). Added `__pcbot.inventory()` and the rule "every round starts with the full-screen inventory" to AGENT_BRIEFING.md and scripts/check-prompt.md.

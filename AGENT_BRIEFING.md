@@ -46,6 +46,16 @@ You play while the user watches. The user will give ideas, ask questions and poi
 - Fast, timing-dependent effects are better handled by a script than by your own reaction time, which is several seconds per step.
 - Prefer a persistent userscript (see README.md) over pasting scripts by hand, so your fast layer survives reloads.
 
+## Every round: look at the whole screen first
+
+Missing things that were plainly on screen was the most expensive mistake in the first run (affordable projects left unbought for many minutes, a new design dial, a new panel, a button that fixed a status).
+Make this the first step of every round, whether you were prompted or woken by a loop:
+
+1. Take an inventory of everything visible (`__pcbot.inventory()` returns what is new, gone and changed since the last call, plus all buttons and the project list). If you have no helper, read the whole page text and list the buttons yourself.
+2. For every NEW or CHANGED item and every project, write one line: what it is, what it might do, whether to act now. Do not skip items because they look minor.
+3. Then check the numbers you already track (rates, stocks, the bottleneck). Stocks and rates both: output can look fine while a stock runs down.
+4. If something unexpected happened since the last round, ask what the screen shows that you did not look at.
+
 ## Stay attentive: set up a loop early
 
 An agent only acts while a turn is running. Between turns nothing is watching, so things get missed: new projects, a strategy you stopped using, a resource running out. Userscripts keep the reflexes running, but nothing reads the log or decides.

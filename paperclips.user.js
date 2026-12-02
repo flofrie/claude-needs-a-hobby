@@ -321,6 +321,21 @@
     });
   })();
 
+  // screen inventory: list what is visible and what is NEW or CHANGED since the last call, so nothing on screen gets overlooked.
+  // Numbers are ignored (they change constantly); ids, button labels, enabled/disabled state and the project list are compared.
+  PC.inventory = () => {
+    const els = [...doc.querySelectorAll('[id]')].filter(e => vis(e) && !/^pcbot/.test(e.id) && (e.children.length === 0 || /^(BUTTON|INPUT|SELECT)$/.test(e.tagName)));
+    const cur = {};
+    els.forEach(e => { cur[e.id] = { t: /^(BUTTON)$/.test(e.tagName) ? (e.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60) : '', d: !!e.disabled, tag: e.tagName }; });
+    const projects = [...doc.querySelectorAll('#projectListTop button')].map(b => b.textContent.replace(/\s+/g, ' ').trim().slice(0, 90) + (b.disabled ? ' (locked)' : ' (OK)'));
+    let prev = {}; try { prev = JSON.parse(sessionStorage.getItem('pcbot_inv') || '{}'); } catch (e) {}
+    const added = Object.keys(cur).filter(k => !(k in prev)), gone = Object.keys(prev).filter(k => !(k in cur));
+    const changed = Object.keys(cur).filter(k => k in prev && (cur[k].d !== prev[k].d || cur[k].t !== prev[k].t)).map(k => k + ': ' + (prev[k].d ? 'off' : 'on') + ' -> ' + (cur[k].d ? 'off' : 'on') + (cur[k].t !== prev[k].t ? ' "' + cur[k].t + '"' : ''));
+    try { sessionStorage.setItem('pcbot_inv', JSON.stringify(cur)); } catch (e) {}
+    const buttons = Object.keys(cur).filter(k => cur[k].tag === 'BUTTON').map(k => k + (cur[k].d ? '(off)' : '') + ': ' + cur[k].t);
+    return { first: !Object.keys(prev).length, visibleCount: Object.keys(cur).length, NEW: added, GONE: gone, CHANGED: changed, projects, buttons };
+  };
+
   // ---------- status + panel ----------
   PC.status = () => {
     const t = doc.body.innerText, g = re => { const m = t.match(re); return m ? m[1] : '?'; };
