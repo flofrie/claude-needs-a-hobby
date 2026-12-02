@@ -92,3 +92,14 @@ Facts below were measured in play, not assumed. Numbers are from one run; treat 
 - Think does not change value drift (drift per second 653 to 713 at every slider setting; it grows with the probe count only).
 - Think costs clips (100: -40%, 200: zero). Use it only when creativity or the operations cap is the limiting resource.
 - Lesson: when a result contradicts an idea from the user, check my own config and code before concluding the idea is wrong.
+
+## Probe panel: more findings (stage 3)
+- Hazard to Replication trades (user's idea): net probe growth 736/s (Rep2 Haz9) -> 2,836 -> 5,007 -> 8,721 -> 12,979 -> 21,429/s (Rep7 Haz4); Rep8 Haz3 fell back (14,286/s),
+  though clips kept rising. Drift per probe is fixed at about 0.364%/s of the population, so growth just has to outrun it.
+- Combat (project, 150,000 ops, appeared when drifters outnumbered probes) adds a Combat dial. Each point raised probe growth and clips (33k -> 42k -> 50k -> 67k probes/s;
+  clips 7.4e24 -> 1.25e25/s). Drifters Killed stayed at 0 on the display.
+- **Matter discovery needs both Speed and Exploration (Navigation).** At Speed 0 / Nav 0 the "available matter" per second is 0. In an earlier test discovery was 40,000x
+  faster than harvesting, so I zeroed Speed and Nav. Later harvesters grew to millions, the acquired-matter stock was eaten at ~1.7e26 g/s and was about to run out in two minutes
+  with nothing coming in. Fixed by Speed 3 + Nav 2: discovery 1.67e29 g/s.
+- The tuner maximises short-term clips/s and cannot see a stock running down. It needs minimum points on dials that feed a stock (probeTune.minPoints: Speed 3, Nav 2).
+  General rule: re-check every stock (available matter, acquired matter, wire) after any change, not just the output rate.
