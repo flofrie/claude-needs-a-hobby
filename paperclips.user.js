@@ -29,7 +29,7 @@
   const HARD_NEVER = ['Release the HypnoDrones']; // irreversible; edit this file on purpose to change
   const DEFAULTS = {
     modules: { wire: true, compute: true, trust: true, projects: true, price: false,
-               tournaments: false, invest: false, units: false, stage2: false, stage3: false, probeTune: false },
+               tournaments: false, invest: false, units: false, stage2: false, stage3: false, probeTune: false, swarmBalance: false },
     wire:   { lowInches: 12000, spoolInches: 5000, maxPerTick: 2, tickMs: 100 },
     compute:{ fastGapMs: 15, probeGapMs: 250, minRise: 0.002, minPositive: 10, tickMs: 5 },
     trust:  { prefer: 'memory' },                       // 'memory' | 'processor'
@@ -41,6 +41,7 @@
               items: [{ name: 'megas', btn: 'btnMakeMegaClipper', cost: 'megaClipperCost' }] },
     stage2: { mode: 'spend', margin: 0.05, hwRatio: 1, factoriesFirst: false, minPerf: 99, harvPerFactory: 1, wirePerFactory: 1, factoryMW: 200, droneMW: 1, tickMs: 300 },
     stage3: { perTick: 20, tickMs: 500 },
+    swarmBalance: { lo: 0.7, hi: 1.0, tickMs: 2000, sync: true },
     probeTune: { settleMs: 8000, measureMs: 8000, gain: 0.05, shrinkTol: 0.01, minPoints: { Haz: 7, Rep: 2 }, dims: ['Wire', 'Harv', 'Fac', 'Rep', 'Haz', 'Speed', 'Nav'] },
     status: { everyMs: 30000 }
   };
@@ -132,6 +133,14 @@
   }
   // objective: clips per second, halved if the probe population is shrinking by more than shrinkTol per sample
   function tuneScore(clipsPerSec, probeChangeFrac, shrinkTol) { return probeChangeFrac < -shrinkTol ? clipsPerSec * 0.5 : clipsPerSec; }
+  // swarm balance: one design point swings between the Harvester and Wire dials so the drone counts stay in step
+  // (a big imbalance 'disorganizes' the swarm, which stops gifts). Returns 'Harv', 'Wire' or null (keep as is).
+  function balanceMove(harvesters, wireDrones, holder, lo, hi) {
+    const r = harvesters / Math.max(wireDrones, 1);
+    if (holder === 'Harv' && r > hi) return 'Wire';
+    if (holder === 'Wire' && r < lo) return 'Harv';
+    return null;
+  }
   // wire: how many rolls to buy this tick
   function wireRolls(wire, funds, cost, c) {
     let n = 0;
@@ -139,7 +148,7 @@
     return n;
   }
 
-  const API = { DEFAULTS, HARD_NEVER, parseNum, projectName, nameMatches, pickProject, priceDecision, stage2Decision, stage2Spend, tuneNextMove, tuneScore, wireRolls };
+  const API = { DEFAULTS, HARD_NEVER, parseNum, projectName, nameMatches, pickProject, priceDecision, stage2Decision, stage2Spend, tuneNextMove, tuneScore, balanceMove, wireRolls };
   if (typeof module !== 'undefined' && module.exports) { module.exports = API; return; }
 
   // ---------- browser side ----------
@@ -335,6 +344,28 @@
     const buttons = Object.keys(cur).filter(k => cur[k].tag === 'BUTTON').map(k => k + (cur[k].d ? '(off)' : '') + ': ' + cur[k].t);
     return { first: !Object.keys(prev).length, visibleCount: Object.keys(cur).length, NEW: added, GONE: gone, CHANGED: changed, projects, buttons };
   };
+
+  // swarm balance module (stage three): keeps Harvester/Wire drone counts in step with one swinging design point and re-synchronizes a disorganized swarm
+  (function () {
+    const mult = { thousand: 1e3, million: 1e6, billion: 1e9, trillion: 1e12, quadrillion: 1e15, quintillion: 1e18, sextillion: 1e21, septillion: 1e24, octillion: 1e27, nonillion: 1e30 };
+    const cnt = re => { const m = (doc.body.innerText.match(re) || [])[1]; if (!m) return 0; const q = m.match(/([\d.,]+)\s*([a-z]+)?/i); return q ? parseFloat(q[1].replace(/,/g, '')) * (mult[(q[2] || '').toLowerCase()] || 1) : 0; };
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const press = async id => { for (let i = 0; i < 6; i++) { const b = $(id); if (b && !b.disabled) { b.click(); await sleep(250); return true; } await sleep(250); } return false; };
+    let busy = false;
+    PC.every('swarmBalance', 2000, async () => {
+      if (busy || !$('probeDesignDiv') || !vis($('probeDesignDiv'))) return; busy = true;
+      try {
+        const c = PC.cfg.swarmBalance;
+        const st = (($('swarmStatus') || {}).textContent || '').trim();
+        if (c.sync && /disorgan/i.test(st) && $('btnSynchSwarm') && !$('btnSynchSwarm').disabled) { $('btnSynchSwarm').click(); PC.log('swarmBalance', { synchronized: true }); count('swarm_sync'); }
+        const holder = num('probeHarvDisplay') > 0 ? 'Harv' : (num('probeWireDisplay') > 0 ? 'Wire' : null);
+        if (!holder) return;
+        const want = balanceMove(cnt(/Harvester Drones: (\S+ ?\S*)/), cnt(/Wire Drones: (\S+ ?\S*)/), holder, c.lo, c.hi);
+        if (!want) return;
+        if (await press('btnLowerProbe' + holder)) { if (!await press('btnRaiseProbe' + want)) await press('btnRaiseProbe' + holder); else { PC.log('swarmBalance', { from: holder, to: want }); count('balance_moves'); } }
+      } finally { busy = false; }
+    });
+  })();
 
   // ---------- status + panel ----------
   PC.status = () => {

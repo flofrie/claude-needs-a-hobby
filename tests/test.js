@@ -89,6 +89,14 @@ t('tuneNextMove skips tried moves and respects minimum points; tuneScore penalis
   assert.strictEqual(h.tuneScore(100, 0.02, 0.01), 100);
 });
 
+t('balanceMove swings the point only when the ratio leaves the band', () => {
+  assert.strictEqual(h.balanceMove(5, 10, 'Harv', 0.7, 1.0), null);        // harvesters still behind: keep feeding them
+  assert.strictEqual(h.balanceMove(12, 10, 'Harv', 0.7, 1.0), 'Wire');     // harvesters ahead: switch to wire
+  assert.strictEqual(h.balanceMove(8, 10, 'Wire', 0.7, 1.0), null);        // inside the band: stay
+  assert.strictEqual(h.balanceMove(5, 10, 'Wire', 0.7, 1.0), 'Harv');      // wire too far ahead: switch to harvesters
+  assert.strictEqual(h.balanceMove(5, 0, 'Harv', 0.7, 1.0), 'Wire');       // no wire drones: do not divide by zero
+});
+
 t('wireRolls scales with price and funds, and respects the per-tick cap', () => {
   const c = { lowInches: 12000, spoolInches: 5000, maxPerTick: 2 };
   assert.strictEqual(h.wireRolls(30000, 1e6, 100, c), 0);

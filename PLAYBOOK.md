@@ -166,3 +166,14 @@ Facts below were measured in play, not assumed. Numbers are from one run; treat 
 - Nav 3 -> 2 and Wire 0 -> 1: wire drones 1.6B -> 9.1B, clips 1.67e33 -> 3.26e33/s, acquired pile drained in ~12 s, then available matter kept growing (+1e33/s, discovery 4.2e33 g/s vs consumption 3.3e33): balanced. Drifters back to 2.6%.
 - Rule: when a stock piles up while clips are flat, spend a point on the dial that processes that stock, taking it from the dial that feeds it, only if that feeder still outpaces consumption afterwards. Re-measure after 30 s: the limit can flip back.
 - Name the battles ETA ~6 min at check time (creativity 130k, +259/s), Yomi 482k (tournament bonus up to +50,000 for a win via Strategic Attachment).
+
+## Swarm at scale: continuous Think beats spikes (user's idea), and drone imbalance disorganizes the swarm
+- With a swarm of 254B+ drones gifts are frequent and Think is cheap. Gift timer by slider: 50 -> 47 s, 100 -> 18-45 s, 150 -> 7 s, 200 -> ~instant.
+  Clips at slider 100: -17% in one measurement (3.27e33 -> 2.71e33), no loss in others. A gift gave +12 Processors. The earlier spike strategy was right for a small swarm
+  (slider 100 was then 1:37 per gift and -40% clips) and wrong for a big one: re-measure when the swarm grows by orders of magnitude.
+- **Imbalance between Harvester and Wire drone counts disorganizes the swarm** ("Imbalance between Harvester and Wire Drone levels has disorganized the Swarm"): status Disorganized,
+  gift timer disappears, no gifts. My Wire point had made wire drones 333x harvesters. A button "Synchronize the Swarm" (5,000 Yomi, `btnSynchSwarm`) restores it, but only a balanced ratio keeps it.
+- Fix used: Wire 0, Harv 1 (harvesters 1.6B -> 54B in 12 s, ratio 0.003 -> 0.4 within a minute), Synchronize, then a swinging-point balancer. Now the `swarmBalance` module
+  (`balanceMove`, band 0.7-1.0 on harvesters/wire, auto-Synchronize), unit tested.
+- Quote from the user, repeated: "keep harvester drones, wire drones, and power production in some sort of continuous balance". It held in stage 3 too.
+- Projects as the progress steps: Name the battles (225,000 creativity) was ~1.5 minutes away at this point; Yomi 660k is ample for extra Probe Trust.
