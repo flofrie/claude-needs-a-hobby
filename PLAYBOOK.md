@@ -55,3 +55,16 @@ Facts below were measured in play, not assumed. Numbers are from one run; treat 
 - Self-correcting Supply Chain (1 sextillion clips) unlocks at 50 factories.
 - Use `stage2.factoriesFirst = true` once matter is gone. Mistake: a battery loop without a stop condition bought 5,300 extra towers
   (about 3e20 clips). Always give bulk-buy loops a target count.
+
+## Stage 3 (after Space Exploration)
+- Space Exploration cleared once: unused clips >= 5 octillion, stored power >= 10,000,000 MW-seconds, operations >= 120,000.
+  Getting there: let factories convert the remaining wire, then press Disassemble All on factories (tooltip showed +3.4 octillion clips refund), then wait for stored power.
+  Drones and farms were not needed to be dismantled.
+- The stage detector (`__pcbot.stage()`) returns 0 here: the stage-3 interface has no known ids to it. `modules.stage3` does not depend on it.
+- New interface: Launch Probe (100 quadrillion clips, price stayed constant), a probe design panel (Speed, Navigation, Replication,
+  Hazard Remediation, Factory, Harvester, Wire, each `btnRaiseProbe<Name>` / `btnLowerProbe<Name>`, ids `probe<Name>Display`), and
+  `btnIncreaseProbeTrust` (costs Yomi: 500 for the first, 24,197 for the 14th; max 20). 13 trust was bought straight away with 133k Yomi.
+- Probe results are shown as Launched / Descendents / Lost to hazards / Lost to value drift / Total. With Hazard Remediation 3 about 63% of
+  probes were lost to hazards; at 6 about 22% (small samples). Log lines say "WARNING: Risk of value drift increased".
+- New projects seen: Strategic Attachment (175,000 creativity, bonus Yomi), AutoTourney (50,000 creativity).
+- Probe launching is automated by `stage3` (20 clicks per 500 ms tick). Replication produces descendants on its own.

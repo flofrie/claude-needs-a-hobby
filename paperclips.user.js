@@ -29,7 +29,7 @@
   const HARD_NEVER = ['Release the HypnoDrones']; // irreversible; edit this file on purpose to change
   const DEFAULTS = {
     modules: { wire: true, compute: true, trust: true, projects: true, price: false,
-               tournaments: false, invest: false, units: false, stage2: false },
+               tournaments: false, invest: false, units: false, stage2: false, stage3: false },
     wire:   { lowInches: 12000, spoolInches: 5000, maxPerTick: 2, tickMs: 100 },
     compute:{ fastGapMs: 15, probeGapMs: 250, minRise: 0.002, minPositive: 10, tickMs: 5 },
     trust:  { prefer: 'memory' },                       // 'memory' | 'processor'
@@ -40,6 +40,7 @@
     units:  { ratio: 15, cooldownMs: 45000, drainTimeoutMs: 15000, spendTimeoutMs: 20000, perTick: 25,
               items: [{ name: 'megas', btn: 'btnMakeMegaClipper', cost: 'megaClipperCost' }] },
     stage2: { mode: 'spend', margin: 0.05, hwRatio: 1, factoriesFirst: false, minPerf: 99, harvPerFactory: 1, wirePerFactory: 1, factoryMW: 200, droneMW: 1, tickMs: 300 },
+    stage3: { perTick: 20, tickMs: 500 },
     status: { everyMs: 30000 }
   };
 
@@ -261,6 +262,14 @@
     const a = stage2Decision(s, PC.cfg.stage2);
     if (!a) return;
     click({ farm: 'btnMakeFarm', factory: 'btnMakeFactory', harvester: 'btnMakeHarvester', wire: 'btnMakeWireDrone' }[a]); count('s2_' + a);
+  });
+
+  // stage three: keep launching Von Neumann probes (clips are not the limit; design trust is set by hand or by the agent)
+  PC.every('stage3', (PC.cfg.stage3 || { tickMs: 500 }).tickMs, () => {
+    const b = $('btnMakeProbe'); if (!b || !vis(b)) return;
+    let k = 0; const per = (PC.cfg.stage3 || { perTick: 20 }).perTick;
+    while (k < per && !b.disabled) { b.click(); k++; }
+    if (k) PC.stats.s3_probes = (PC.stats.s3_probes || 0) + k;
   });
 
   // ---------- status + panel ----------
