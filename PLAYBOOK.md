@@ -127,3 +127,15 @@ Facts below were measured in play, not assumed. Numbers are from one run; treat 
   Processors: there is a ceiling near 50/s, so Processors beyond ~57 add nothing. ETA from 58k: ~56 minutes.
 - While Think was at 200 clips paused but matter consumption paused with it; once the slider went back to 0 clips jumped to 2.27e29/s.
 - When drifters fell below ~10% of probes, Combat 5 -> 3 and Speed 2 -> 3, Nav 1 -> 2 raised probe growth (2.4M -> 3.3M/s) and restored discovery (2.2e29 g/s).
+
+## Correction: creativity is not capped at 50/s (the user was right)
+- Creativity per second vs Processors: 32 -> 20, 43 -> 33, 57/71/86 -> 50 (a plateau), 101 -> 105, 117 -> 126, 133 -> 141. The plateau at 50 was a step, not a ceiling.
+  Tested and ruled out: the compute module (on/off same rate), operations overflow vs exactly at the cap (same rate), AutoTourney (same rate).
+- Lesson: a plateau across the range I tested is not a cap. Test beyond it before writing "ceiling".
+- At 141/s the remaining 149k for Name the battles is ~18 min. Each Think-200 gift is +14 to +16 Processors, one every ~25 s at slider 200.
+
+## Bottleneck rotation in stage 3 (probe dials)
+- The limiting stage rotates Harvester -> Wire -> Factory as drones of each kind get built. Symptoms: acquired matter draining = harvesters limit; piling with flat clips = wire (or factories) limit.
+- Measured: Harv 0->1 (Wire 1->0): clips 3.7e28 -> 6.5e28/s (harvesters 5.9M -> 9.3M). Fac 0->1: factories 4.6M -> 13M but clips flat (4.9e29). Wire 0->1: clips 4.9e29 -> 9.9e29/s, probes +43M/s.
+- Procedure: one point from the dial whose drones are already plentiful, 250 ms between lower and raise, measure 14 s, keep or revert. Never leave all three at 0 and never leave Wire at 0 for long.
+- Probes 4.3 billion, drifters 132M (3%), Combat 3, Speed 3, Nav 2, Rep 8, Haz 3 was stable; available matter grew (2.8e32 g).
