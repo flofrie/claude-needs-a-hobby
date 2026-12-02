@@ -119,3 +119,11 @@ Facts below were measured in play, not assumed. Numbers are from one run; treat 
 - Projects after Combat: The OODA Loop (175,000 ops, 45,000 Yomi: Probe Speed now affects combat; bought), Name the battles (225,000 creativity: raises max probe trust, i.e. more design points).
 - OODA Loop adds a battle panel: "Drifter Attack N, VICTORY, +200 honor, Scale = 100 thousand:1". Honor is a new resource.
 - Yomi had no sink once Probe Trust was maxed at 20 (208k banked) until OODA Loop (45,000).
+
+## Speeding up creativity (target: Name the battles, 225,000 creativity)
+- Creativity accrues only while operations are at the cap. At 43 Processors it was 33.3/s; AutoTourney on or off made no measurable difference (33.3 vs 33.4/s,
+  operations stay above the cap). Yomi had no use any more, so AutoTourney was switched OFF anyway.
+- Think 200 for about 2 minutes gave gifts of +14 to +15 Processors each (43 to 57 to 71 to 86). Creativity rose 33 to 50/s and then **stayed at 50/s** at 57, 71 and 86
+  Processors: there is a ceiling near 50/s, so Processors beyond ~57 add nothing. ETA from 58k: ~56 minutes.
+- While Think was at 200 clips paused but matter consumption paused with it; once the slider went back to 0 clips jumped to 2.27e29/s.
+- When drifters fell below ~10% of probes, Combat 5 -> 3 and Speed 2 -> 3, Nav 1 -> 2 raised probe growth (2.4M -> 3.3M/s) and restored discovery (2.2e29 g/s).
