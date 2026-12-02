@@ -112,3 +112,10 @@ Facts below were measured in play, not assumed. Numbers are from one run; treat 
 - Wire is again the bottleneck: with the Wire dial at 0 the wire-drone count froze at 898k while harvesters grew; wire per second stayed flat. Wire 3 tripled it in 8 s, clips x8.
 - The probeTune module hill-climbs clips/s and is blind to stock depletion, drifter dynamics and growth of unbuilt drones. It caused 3 incidents. Keep it off, or give it floors for Speed, Nav, Wire, Combat.
 - Every check needs: available matter, acquired matter, wire, and the drone counts, as well as the rates.
+
+## Late stage 3: balance and new projects
+- Matter horizon is (available + acquired) / clip consumption, not available matter alone (harvesters move it into the acquired pile). At 1.2e28 clips/s the horizon was ~20 min.
+- A reconfiguration to Hazard 2 / Replication 7 / Speed 3 / Nav 2 crashed probes (-513k/s, 19.9M to 8M in 15 s). Revert at once. Stable: Speed 2, Nav 1, Rep 8, Haz 3, Wire 1, Combat 5.
+- Projects after Combat: The OODA Loop (175,000 ops, 45,000 Yomi: Probe Speed now affects combat; bought), Name the battles (225,000 creativity: raises max probe trust, i.e. more design points).
+- OODA Loop adds a battle panel: "Drifter Attack N, VICTORY, +200 honor, Scale = 100 thousand:1". Honor is a new resource.
+- Yomi had no sink once Probe Trust was maxed at 20 (208k banked) until OODA Loop (45,000).
