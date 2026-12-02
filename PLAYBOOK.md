@@ -160,3 +160,9 @@ Facts below were measured in play, not assumed. Numbers are from one run; treat 
   The per-cause counters are rounded to 0.1 trillion at this scale, so 14 s windows cannot resolve small changes; judge by total growth and clips.
 - Allocation now: Speed 4, Nav 3, Rep 8, Haz 4, Combat 1, others 0 (20/20). Watch drifters (3.7%) at Combat 1.
 - Inventory check this round: no new or changed elements; prio list = ['Name the battles'] only; Strategic Attachment pays bonus Yomi (+20,000 on a third-place finish).
+
+## Regime flip at 2T probes: processing-limited again
+- Probes reached 2.2T: discovery overtook processing. Available 4e34 and acquired 1.1e35 g piled up while clips sat at 1.67e33/s (wire drones 1.6B too few). Drifters 8.1% and rising.
+- Nav 3 -> 2 and Wire 0 -> 1: wire drones 1.6B -> 9.1B, clips 1.67e33 -> 3.26e33/s, acquired pile drained in ~12 s, then available matter kept growing (+1e33/s, discovery 4.2e33 g/s vs consumption 3.3e33): balanced. Drifters back to 2.6%.
+- Rule: when a stock piles up while clips are flat, spend a point on the dial that processes that stock, taking it from the dial that feeds it, only if that feeder still outpaces consumption afterwards. Re-measure after 30 s: the limit can flip back.
+- Name the battles ETA ~6 min at check time (creativity 130k, +259/s), Yomi 482k (tournament bonus up to +50,000 for a win via Strategic Attachment).
