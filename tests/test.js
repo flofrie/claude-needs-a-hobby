@@ -71,6 +71,14 @@ t('stage2Spend: power first, drones in step, biggest affordable batch, power mus
   assert.strictEqual(h.stage2Spend(s({ afford: aff('btnMakeFactory') }), c), 'btnMakeFactory');                          // nothing else to buy: factory if power allows
 });
 
+t('stage2Spend with factoriesFirst buys factories, then power, never drones', () => {
+  const c = Object.assign({}, h.DEFAULTS.stage2, { factoriesFirst: true });
+  const base = { prod: 10000, cons: 5000, farms: 200, harvesters: 100, wireDrones: 100 };
+  assert.strictEqual(h.stage2Spend(Object.assign({}, base, { afford: { btnMakeFactory: true, btnHarvesterx100: true } }), c), 'btnMakeFactory');
+  assert.strictEqual(h.stage2Spend(Object.assign({}, base, { cons: 9900, afford: { btnMakeFactory: true, btnFarmx10: true } }), c), 'btnFarmx10');
+  assert.strictEqual(h.stage2Spend(Object.assign({}, base, { afford: { btnHarvesterx100: true } }), c), null);
+});
+
 t('wireRolls scales with price and funds, and respects the per-tick cap', () => {
   const c = { lowInches: 12000, spoolInches: 5000, maxPerTick: 2 };
   assert.strictEqual(h.wireRolls(30000, 1e6, 100, c), 0);

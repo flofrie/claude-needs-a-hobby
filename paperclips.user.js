@@ -39,7 +39,7 @@
     invest: { risk: 'hi', depositEveryMs: 20000, minFunds: 5000 },
     units:  { ratio: 15, cooldownMs: 45000, drainTimeoutMs: 15000, spendTimeoutMs: 20000, perTick: 25,
               items: [{ name: 'megas', btn: 'btnMakeMegaClipper', cost: 'megaClipperCost' }] },
-    stage2: { mode: 'spend', margin: 0.05, hwRatio: 1, minPerf: 99, harvPerFactory: 1, wirePerFactory: 1, factoryMW: 200, droneMW: 1, tickMs: 300 },
+    stage2: { mode: 'spend', margin: 0.05, hwRatio: 1, factoriesFirst: false, minPerf: 99, harvPerFactory: 1, wirePerFactory: 1, factoryMW: 200, droneMW: 1, tickMs: 300 },
     status: { everyMs: 30000 }
   };
 
@@ -97,6 +97,12 @@
     const farmMW = s.farms > 0 ? s.prod / s.farms : 50;
     const need = s.cons * (1 + c.margin);
     if (s.prod < need) return farmBtn();                                   // power first
+    // matter gone (or user choice): factories are the only thing that still converts stock into clips
+    if (c.factoriesFirst) {
+      if (!a.btnMakeFactory) return null;                                   // save up for the next factory
+      if (s.prod >= (s.cons + c.factoryMW) * (1 + c.margin)) return 'btnMakeFactory';
+      return farmBtn();
+    }
     const lowHarv = s.harvesters * c.hwRatio <= s.wireDrones;              // keep the pair in step
     const sizes = lowHarv ? [['btnHarvesterx1000', 1000], ['btnHarvesterx100', 100], ['btnHarvesterx10', 10], ['btnMakeHarvester', 1]]
                           : [['btnWireDronex1000', 1000], ['btnWireDronex100', 100], ['btnWireDronex10', 10], ['btnMakeWireDrone', 1]];

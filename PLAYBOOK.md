@@ -45,3 +45,13 @@ Facts below were measured in play, not assumed. Numbers are from one run; treat 
 - Waiting inside one tool call for more than ~40 s (it times out): use short calls.
 - Reading disabled buttons as "locked": check whether a tournament is running.
 - Leaving projects unread: I missed several affordable ones for many minutes.
+
+## Ending stage 2 (what actually happened)
+- Drone Flocking: Adversarial Cohesion (50,000 Yomi): each drone added doubles every drone's output. Bought on purpose after saving a backup;
+  matter went from 5.9 octillion to 0 in about 2 minutes. Matter at 0 does not end the stage by itself.
+- After matter is gone, drones are useless. The stock left is wire (about 6e27), turned into clips by factories.
+- Space Exploration (120,000 ops, 10,000,000 MW-seconds, 5 octillion clips) is the gate to the next stage. The MW-seconds is *stored power*
+  (Battery Towers hold 10,000 each; surplus production charges them), so batteries are needed after all.
+- Self-correcting Supply Chain (1 sextillion clips) unlocks at 50 factories.
+- Use `stage2.factoriesFirst = true` once matter is gone. Mistake: a battery loop without a stop condition bought 5,300 extra towers
+  (about 3e20 clips). Always give bulk-buy loops a target count.
