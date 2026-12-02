@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Paperclips helper (read + click only)
 // @namespace    local.paperclips.helper
-// @version      0.1.0
+// @version      0.2.0
 // @description  Reflex triggers for a browser incremental game. Reads visible state and presses on-screen buttons. Never calls game functions or changes game state.
 // @match        https://www.decisionproblem.com/paperclips/*
 // @run-at       document-idle
@@ -28,20 +28,28 @@
   // ---------- configuration ----------
   // irreversible steps: never bought by the script (the user or agent presses them by hand, after a backup and a decision):
   // the stage-one-to-two release, the endgame message, the Accept/Reject choice and every Disassemble step of the ending.
-  const HARD_NEVER = ['Release the HypnoDrones', 'Message from the Emperor of Drift', { re: '^Disassemble' }, { re: '^(Accept|Reject)\\b' }]; // edit this file on purpose to change
+  // Quantum Temporal Reversion appears at -10,000 operations and resets the whole game behind a confirm() dialog.
+  const HARD_NEVER = ['Release the HypnoDrones', 'Message from the Emperor of Drift', 'Quantum Temporal Reversion', { re: '^Disassemble' }, { re: '^(Accept|Reject)\\b' }]; // edit this file on purpose to change
   const DEFAULTS = {
-    modules: { wire: true, compute: true, trust: true, projects: true, price: false,
-               tournaments: false, invest: false, units: false, stage2: false, stage3: false, probeTune: false, swarmBalance: false },
-    wire:   { lowInches: 12000, spoolInches: 5000, maxPerTick: 2, tickMs: 100 },
-    compute:{ fastGapMs: 15, probeGapMs: 250, minRise: 0.002, minPositive: 10, tickMs: 5 },
-    trust:  { prefer: 'memory' },                       // 'memory' | 'processor'
+    modules: { wire: true, compute: true, trust: true, projects: true, price: false, clippers: false, marketing: false, investUp: false,
+               tournaments: false, invest: false, units: false, stage2: false, stage3: false, probeTune: false, swarmBalance: false, milestones: true },
+    dryRun: false,                                      // true: modules log what they would press but press nothing
+    wire:   { lowInches: 12000, spoolInches: 5000, maxPerTick: 2, tickMs: 100,
+              mode: 'cycle', emergencyInches: 1500, targetInches: 20000, cheapFraction: 0.5, reserve: 0, history: 300 },
+    compute:{ fastGapMs: 15, probeGapMs: 250, minRise: 0.002, minPositive: 10, tickMs: 5, minOpsToClick: 2000 },
+    trust:  { prefer: 'memory',                         // 'memory' | 'processor' | 'plan' (waypoints, stage 1) | 'auto' (gifts: memory to memTarget, then processors)
+              plan: [[5, 1], [5, 10], [5, 35], [41, 59]], memTarget: 125 },
     projects:{ prio: [], avoid: [], tickMs: 50 },       // entries: "Exact Name" or {re:"regex"}
     price:  { unsoldLow: 60000, unsoldHigh: 2000000, raiseIfSoldAtLeast: 0.97, lowerIfSoldBelow: 0.9, tickMs: 10000 },
-    tournaments:{ minOps: 16000, stopAtYomi: 1e12, tickMs: 400 },
+    clippers:{ autoTarget: 75, autoBoost: 1, megaBoost: 1, reserve: 50, tickMs: 250 },
+    marketing:{ maxPaybackSec: 120, reserve: 50, tickMs: 2000 },
+    investUp:{ maxCost: 5000, yomiReserve: 0, tickMs: 2000 },
+    tournaments:{ minOps: 16000, stopAtYomi: 1e12, tickMs: 400, smartPick: true, sims: 200, yomiBoost: 1, attachment: false },
     invest: { risk: 'hi', depositEveryMs: 20000, minFunds: 5000 },
     units:  { ratio: 15, cooldownMs: 45000, drainTimeoutMs: 15000, spendTimeoutMs: 20000, perTick: 25,
               items: [{ name: 'megas', btn: 'btnMakeMegaClipper', cost: 'megaClipperCost' }] },
-    stage2: { mode: 'spend', margin: 0.05, hwRatio: 1, factoriesFirst: false, minPerf: 99, harvPerFactory: 1, wirePerFactory: 1, factoryMW: 200, droneMW: 1, tickMs: 300 },
+    stage2: { mode: 'spend', margin: 0.05, hwRatio: 1, factoriesFirst: false, minPerf: 99, harvPerFactory: 1, wirePerFactory: 1, factoryMW: 200, droneMW: 1, tickMs: 300,
+              factoryTargets: [10, 20, 50], minDronesPerFactory: 2 },
     stage3: { perTick: 20, tickMs: 500 },
     swarmBalance: { lo: 0.7, hi: 1.0, tickMs: 2000, sync: true },
     probeTune: { settleMs: 8000, measureMs: 8000, gain: 0.05, shrinkTol: 0.01, minPoints: { Haz: 7, Rep: 2 }, dims: ['Wire', 'Harv', 'Fac', 'Rep', 'Haz', 'Speed', 'Nav'] },
@@ -108,6 +116,11 @@
       if (s.prod >= (s.cons + c.factoryMW) * (1 + c.margin)) return 'btnMakeFactory';
       return farmBtn();
     }
+    // factory ladder (10: Upgraded x100, 20: Hyperspeed x1000, 50: Supply Chain, quadratic): factories first up to the next target,
+    // but only while enough drones exist to feed them wire (a factory without wire makes nothing)
+    const nextTarget = (c.factoryTargets || []).find(t => (s.factories || 0) < t);
+    if (nextTarget && a.btnMakeFactory && (s.harvesters + s.wireDrones) >= (c.minDronesPerFactory || 0) * ((s.factories || 0) + 1)
+        && s.prod >= (s.cons + c.factoryMW) * (1 + c.margin)) return 'btnMakeFactory';
     const lowHarv = s.harvesters * c.hwRatio <= s.wireDrones;              // keep the pair in step
     const sizes = lowHarv ? [['btnHarvesterx1000', 1000], ['btnHarvesterx100', 100], ['btnHarvesterx10', 10], ['btnMakeHarvester', 1]]
                           : [['btnWireDronex1000', 1000], ['btnWireDronex100', 100], ['btnWireDronex10', 10], ['btnMakeWireDrone', 1]];
@@ -150,18 +163,172 @@
     return n;
   }
 
-  const API = { DEFAULTS, HARD_NEVER, parseNum, projectName, nameMatches, pickProject, priceDecision, stage2Decision, stage2Spend, tuneNextMove, tuneScore, balanceMove, wireRolls };
+  // ---------- numbers ----------
+  // "1,234", "4.2 billion", "30 septendecillion" -> number. One parser for every module (the game writes large numbers as words).
+  const NUMBER_WORDS = { thousand: 1e3, million: 1e6, billion: 1e9, trillion: 1e12, quadrillion: 1e15, quintillion: 1e18, sextillion: 1e21,
+    septillion: 1e24, octillion: 1e27, nonillion: 1e30, decillion: 1e33, undecillion: 1e36, duodecillion: 1e39, tredecillion: 1e42,
+    quattuordecillion: 1e45, quindecillion: 1e48, sexdecillion: 1e51, septendecillion: 1e54 };
+  function parseBig(t) {
+    const m = String(t == null ? '' : t).match(/(-?[\d.,]+)\s*([a-z]+)?/i);
+    if (!m) return 0;
+    const v = parseFloat(m[1].replace(/,/g, ''));
+    return isFinite(v) ? v * (NUMBER_WORDS[(m[2] || '').toLowerCase()] || 1) : 0;
+  }
+
+  // ---------- strategic modeling: compute the winning pick ----------
+  // Reproduces the game's tournament (main.js: newTourney, pickStrats, round, calcPayoff, the strategies, pickWinner,
+  // calculateStratsBeat, declareWinner). m = {aa, ab, ba, bb} as shown in aaPayoffH/abPayoffH/baPayoffH/bbPayoffH.
+  // names = strategy names in picker order (strats[] order). rnd = random source. prev = [hMove, vMove] carried over.
+  function tourneySimulate(m, names, rnd, prev) {
+    const n = names.length, score = new Array(n).fill(0), pos = new Array(n).fill(1);
+    let hMove = prev ? prev[0] : 1, vMove = prev ? prev[1] : 1, hPrev = hMove, vPrev = vMove;
+    const big = () => (m.aa >= m.ab && m.aa >= m.ba && m.aa >= m.bb) ? 1 : (m.ab >= m.aa && m.ab >= m.ba && m.ab >= m.bb) ? 2
+      : (m.ba >= m.aa && m.ba >= m.ab && m.ba >= m.bb) ? 3 : 4;
+    const beatsLast = myPos => { const opp = myPos === 1 ? 2 : 1;
+      if (opp === 1 && hPrev === 1) return m.aa > m.ba ? 1 : 2;
+      if (opp === 1 && hPrev === 2) return m.ab > m.bb ? 1 : 2;
+      if (opp === 2 && vPrev === 1) return m.aa > m.ba ? 1 : 2;
+      return m.ab > m.bb ? 1 : 2; };
+    const move = i => { switch (names[i]) {
+      case 'RANDOM': return rnd() < 0.5 ? 1 : 2;
+      case 'A100': return 1;
+      case 'B100': return 2;
+      case 'GREEDY': return big() < 3 ? 1 : 2;
+      case 'GENEROUS': { const x = big(); return (x === 1 || x === 3) ? 1 : 2; }
+      case 'MINIMAX': { const x = big(); return (x === 1 || x === 3) ? 2 : 1; }
+      case 'TIT FOR TAT': return pos[i] === 1 ? vPrev : hPrev;
+      case 'BEAT LAST': return beatsLast(pos[i]);
+      default: return 1; } };
+    let counter = 0;
+    for (let r = 0; r < n * n; r++) {
+      let h, v;
+      if (r < n) { h = 0; v = r; } else { counter++; if (counter >= n) counter -= n; h = Math.floor(r / n); v = counter; }
+      pos[h] = 1; pos[v] = 2;                                   // self-play: the same strategy ends with pos 2
+      for (let k = 0; k < 10; k++) {
+        hPrev = hMove; vPrev = vMove; hMove = move(h); vMove = move(v);
+        if (hMove === 1 && vMove === 1) { score[h] += m.aa; score[v] += m.aa; }
+        else if (hMove === 1 && vMove === 2) { score[h] += m.ab; score[v] += m.ba; }
+        else if (hMove === 2 && vMove === 1) { score[h] += m.ba; score[v] += m.ab; }
+        else { score[h] += m.bb; score[v] += m.bb; }
+      }
+    }
+    return { score, last: [hMove, vMove] };
+  }
+  // Yomi the game would pay for each possible pick, given final scores (ties ranked by list order, as pickWinner does).
+  function tourneyPayouts(score, yomiBoost, attachment) {
+    const n = score.length, order = score.map((s, i) => i).sort((a, b) => (score[b] - score[a]) || (a - b));
+    const high = score[order[0]];
+    let place = 0; for (let i = 1; i < n; i++) if (score[order[i]] < score[order[i - 1]]) { place = score[order[i]]; break; }
+    let show = 0; for (let i = 1; i < n; i++) if (score[order[i]] < place) { show = score[order[i]]; break; }
+    return score.map((s, p) => {
+      const rank = order.indexOf(p); let beat = n - 1 - rank; if (beat === 0) beat = 1;
+      let y = s * (yomiBoost || 1) * beat;
+      if (attachment) y += s === high ? 50000 : s === place ? 30000 : s === show ? 20000 : 0;
+      return y; });
+  }
+  // The pick (index into names) with the highest expected Yomi; RANDOM makes it a Monte Carlo average. Ties go to the earlier index.
+  function tourneyBestPick(m, names, opts) {
+    const o = Object.assign({ sims: 200, yomiBoost: 1, attachment: false, rnd: Math.random, prev: null }, opts || {});
+    const deterministic = !names.includes('RANDOM'), sims = deterministic ? 1 : o.sims, ev = new Array(names.length).fill(0);
+    for (let s = 0; s < sims; s++) {
+      const prev = o.prev || [o.rnd() < 0.5 ? 1 : 2, o.rnd() < 0.5 ? 1 : 2];
+      const pay = tourneyPayouts(tourneySimulate(m, names, o.rnd, prev).score, o.yomiBoost, o.attachment);
+      pay.forEach((y, i) => { ev[i] += y / sims; });
+    }
+    let best = 0; ev.forEach((y, i) => { if (y > ev[best] + 1e-9) best = i; });
+    return { pick: best, expected: ev };
+  }
+
+  // ---------- stage one ----------
+  // wire: buy in the low half of the observed price cycle (each purchase raises the base price permanently), or at once when nearly out.
+  function wireBuyDecision(s, c) {
+    if (s.funds < s.cost) return 0;
+    if (s.wire < c.emergencyInches) return Math.min(c.maxPerTick, Math.floor(s.funds / s.cost));
+    if (s.wire >= c.targetInches || !s.recent || s.recent.length < 5) return 0;
+    const lo = Math.min(...s.recent), hi = Math.max(...s.recent);
+    if (s.cost > lo + (hi - lo) * c.cheapFraction) return 0;
+    let n = 0; while (n < c.maxPerTick && s.wire + n * c.spoolInches < c.targetInches && s.funds - s.cost * (n + 1) >= c.reserve) n++;
+    return n;
+  }
+  // clippers: AutoClippers until the MegaClipper unlock (75), then whichever gives more clips per dollar; keep a cash reserve.
+  function unitChoice(s, c) {
+    const canAuto = s.autoCost > 0 && s.funds - s.autoCost >= c.reserve, canMega = s.megaVisible && s.megaCost > 0 && s.funds - s.megaCost >= c.reserve;
+    if (!s.megaVisible) return (s.autoLevel < c.autoTarget && canAuto) ? 'auto' : null;
+    const autoValue = c.autoBoost / s.autoCost, megaValue = 500 * c.megaBoost / s.megaCost;
+    if (megaValue >= autoValue) return canMega ? 'mega' : null;
+    return canAuto ? 'auto' : null;
+  }
+  // marketing: +10% demand per level; buy when the extra revenue pays the price back within maxPaybackSec and the reserve stays.
+  function marketingDecision(s, c) {
+    if (!(s.adCost > 0) || !(s.revPerSec > 0) || s.funds - s.adCost < c.reserve) return false;
+    return s.adCost / (0.1 * s.revPerSec) <= c.maxPaybackSec;
+  }
+  // trust: fill waypoints in order, e.g. [[5,1],[5,10],[5,35],[41,59]] (processors, memory); returns 'proc', 'mem' or null.
+  function trustAllocNext(s, plan) {
+    if (!(s.free > 0)) return null;
+    for (const [p, m] of plan) {
+      if (s.proc >= p && s.mem >= m) continue;
+      if (s.proc < p && s.mem < m) return (s.proc / p) <= (s.mem / m) ? 'proc' : 'mem';
+      return s.proc < p ? 'proc' : 'mem';
+    }
+    const last = plan[plan.length - 1];                         // beyond the plan: keep the last ratio
+    return (s.proc / last[0]) <= (s.mem / last[1]) ? 'proc' : 'mem';
+  }
+  // swarm gifts (stage 2/3): memory until the cap covers the next big project, then processors
+  function giftChoice(s, c) { return s.mem < c.memTarget ? 'mem' : 'proc'; }
+  // investment engine upgrades: cheap ones early (each +.01 drift compounds), never below the Yomi reserve
+  function investUpgradeDecision(s, c) { return s.cost > 0 && s.cost <= c.maxCost && s.yomi - s.cost >= c.yomiReserve; }
+
+  // ---------- stage three ----------
+  // fraction of probes lost to hazards per second (main.js: probeCount*.01/(3*haz^1.6+1) per tick), halved by Elliptic Hull Polytopes
+  function hazardLoss(haz, elliptic) { return (1 / (3 * Math.pow(haz, 1.6) + 1)) * (elliptic ? 0.5 : 1); }
+  // net probe growth per second: replication .5% per point - hazards - drift (1e-4 * trust^1.2); battles not included
+  function growthRate(a, opts) { const o = opts || {};
+    return 0.005 * (a.Rep || 0) - hazardLoss(a.Haz || 0, o.elliptic) - 1e-4 * Math.pow(o.trust || 0, 1.2); }
+  // growth-maximizing split of `points`: the given minimums for Speed/Nav/Combat (and Fac/Harv/Wire), Hazard by the marginal rule
+  // (one more Hazard point while it cuts losses by more than the 0.5%/s a Replication point adds), the rest Replication.
+  function growthAllocation(points, opts) {
+    const o = Object.assign({ elliptic: false, speed: 1, nav: 1, combat: 0, fac: 0, harv: 0, wire: 0 }, opts || {});
+    const a = { Speed: o.speed, Nav: o.nav, Combat: o.combat, Fac: o.fac, Harv: o.harv, Wire: o.wire, Haz: 0, Rep: 0 };
+    let left = points - (o.speed + o.nav + o.combat + o.fac + o.harv + o.wire);
+    if (left < 0) return null;
+    while (left > 0 && (hazardLoss(a.Haz, o.elliptic) - hazardLoss(a.Haz + 1, o.elliptic)) > 0.005) { a.Haz++; left--; }
+    a.Rep = left;
+    return a;
+  }
+  // honor: Monument before any Threnody; Max Trust as soon as honor covers it
+  function honorNext(s) {
+    if (s.canMaxTrust && s.honor >= s.maxTrustCost) return 'maxTrust';
+    if (s.monumentListed) return s.monumentAffordable ? 'monument' : 'wait';
+    if (s.threnodyAffordable) return 'threnody';
+    return 'wait';
+  }
+
+  // ---------- gate runner support ----------
+  // does an on-screen label name the gate exactly? (project buttons: text before " ("; other buttons: whole text)
+  function gateMatch(label, target) {
+    const t = String(target).toLowerCase(), l = String(label || '').replace(/\s+/g, ' ').trim();
+    return projectName(l).toLowerCase() === t || l.toLowerCase() === t;
+  }
+
+  const API = { DEFAULTS, HARD_NEVER, parseNum, parseBig, projectName, nameMatches, pickProject, priceDecision, stage2Decision, stage2Spend, tuneNextMove, tuneScore,
+    balanceMove, wireRolls, tourneySimulate, tourneyPayouts, tourneyBestPick, wireBuyDecision, unitChoice, marketingDecision, trustAllocNext, giftChoice,
+    investUpgradeDecision, hazardLoss, growthRate, growthAllocation, honorNext, gateMatch };
   if (typeof module !== 'undefined' && module.exports) { module.exports = API; return; }
 
   // ---------- browser side ----------
   const doc = root.document;
   if (root.__pcbot) return; // already running
-  const PC = (root.__pcbot = { version: '0.1.0', timers: [], logBuf: [], stats: {}, api: API });
+  const PC = (root.__pcbot = { version: '0.2.0', timers: [], logBuf: [], stats: {}, api: API });
   const $ = id => doc.getElementById(id);
   const vis = el => !!el && el.offsetParent !== null;
   const num = id => parseNum($(id) && $(id).textContent);
   const bodyNum = re => { const m = doc.body.innerText.match(re); return m ? parseNum(m[1]) : 0; };
-  const click = id => { const b = $(id); if (b && !b.disabled && vis(b)) { b.click(); return true; } return false; };
+  // every module presses buttons through this; in dry-run mode it only logs what it would have pressed
+  const click = id => { const b = $(id); if (b && !b.disabled && vis(b)) {
+    if (PC.cfg && PC.cfg.dryRun) { PC.log('dry', { would: id }); return true; }
+    b.click(); return true; } return false; };
+  const big = id => parseBig($(id) && $(id).textContent);          // numbers written with words ("4.2 billion")
 
   // config with persistence (localStorage key is ours; the game's keys are never touched)
   const KEY = 'pcbot_cfg';
@@ -187,12 +354,17 @@
   PC.stage = () => (vis($('btnBuyWire')) || vis($('btnMakeClipper')) ? 1 : (vis($('btnMakeFactory')) ? 2 : 0));
 
   // ---------- modules ----------
-  PC.every('wire', PC.cfg.wire.tickMs, () => {
-    if (PC.stage() !== 1) return;
-    const n = wireRolls(num('wire'), num('funds'), num('wireCost'), PC.cfg.wire);
-    for (let i = 0; i < n; i++) click('btnBuyWire');
-    if (n) count('wireBuys');
-  });
+  { // wire: 'cycle' mode buys in the low half of the observed price cycle (the price follows base + 6*sin(counter)), or at once when nearly out
+    const recent = [];
+    PC.every('wire', PC.cfg.wire.tickMs, () => {
+      if (PC.stage() !== 1) return;
+      const c = PC.cfg.wire, cost = num('wireCost');
+      if (cost > 0 && recent[recent.length - 1] !== cost) { recent.push(cost); if (recent.length > c.history) recent.shift(); }
+      const n = c.mode === 'cycle' ? wireBuyDecision({ wire: num('wire'), funds: num('funds'), cost, recent }, c) : wireRolls(num('wire'), num('funds'), cost, c);
+      for (let i = 0; i < n; i++) click('btnBuyWire');
+      if (n) count('wireBuys');
+    });
+  }
 
   { // quantum compute: click quickly while the last result was positive, probe slowly otherwise
     const chips = []; for (let i = 0; i < 10; i++) { const e = $('qChip' + i); if (e) chips.push(e); }
@@ -203,7 +375,13 @@
       const cur = chips.map(e => +getComputedStyle(e).opacity);
       const rising = cur.some((o, i) => o - prev[i] > c.minRise); prev = cur;
       const gap = lastV > c.minPositive ? c.fastGapMs : c.probeGapMs;
+      // a click with a negative chip sum subtracts ops; at -10,000 the game offers Quantum Temporal Reversion (a full reset):
+      // never click while ops are low, so a run of negative clicks cannot drive them down
+      const ops = num('operations'), cap = num('memory') * 1000;
+      if (cap > 0 && ops - cap > (PC.stats.peakOverflow || 0)) PC.stats.peakOverflow = ops - cap;   // banked ops above the cap
+      if (ops < c.minOpsToClick) return;
       if ((rising || lastV > c.minPositive) && now - lastC >= gap) {
+        if (PC.cfg.dryRun) return;
         lastC = now; btn.click();
         lastV = parseNum(($('qCompDisplay').textContent || '').replace('qOps:', ''));
         count('computeClicks'); count(lastV >= 0 ? 'computePos' : 'computeNeg');
@@ -213,7 +391,14 @@
   }
 
   PC.every('trust', 200, () => {
-    const id = /^proc/i.test(PC.cfg.trust.prefer) ? 'btnAddProc' : 'btnAddMem';   // accepts 'processor' or 'processors'
+    const c = PC.cfg.trust, proc = num('processors'), mem = num('memory');
+    let id;
+    if (c.prefer === 'plan') {            // stage 1: waypoints (Quantum unlock, chips, then the Release split); free = trust - proc - mem
+      const which = trustAllocNext({ proc, mem, free: num('trust') - proc - mem }, c.plan);
+      if (!which) return; id = which === 'proc' ? 'btnAddProc' : 'btnAddMem';
+    } else if (c.prefer === 'auto') {     // stage 2/3 gifts: memory to memTarget (cap for the 100k-250k projects), then processors (creativity)
+      id = giftChoice({ mem, proc }, c) === 'mem' ? 'btnAddMem' : 'btnAddProc';
+    } else id = /^proc/i.test(c.prefer) ? 'btnAddProc' : 'btnAddMem';   // accepts 'processor' or 'processors'
     if (click(id)) count('trustSpent');
   });
 
@@ -231,17 +416,32 @@
     if (a) { click(a === 'raise' ? 'btnRaisePrice' : 'btnLowerPrice'); count('price_' + a); PC.log('price', { act: a, ...s }); }
   });
 
-  { // tournaments: run a new one when operations are plentiful and yomi is still wanted; pick newest strategy
-    let last = 0;
+  { // tournaments: run continuously; after New Tournament read the payoff matrix, simulate the round robin, pick the strategy
+    // with the highest expected Yomi (tourneyBestPick), then Run. The game reads the pick only at the end, so it is re-checked while running.
+    let last = 0, matrixKey = '', chosen = null;
+    const setPick = v => { const p = $('stratPicker'); if (p && p.value !== String(v)) { if (PC.cfg.dryRun) { PC.log('dry', { would: 'pick ' + v }); return; }
+      p.value = String(v); p.dispatchEvent(new Event('change', { bubbles: true })); } };
     PC.every('tournaments', PC.cfg.tournaments.tickMs, () => {
       const run = $('btnRunTournament'), nt = $('btnNewTournament'), pick = $('stratPicker');
       if (!vis(nt) || !pick) return;
-      const c = PC.cfg.tournaments, now = Date.now(); if (now - last < c.tickMs) return;
+      const c = PC.cfg.tournaments, now = Date.now();
+      const opts = [...pick.options].filter(o => o.value !== '10');
+      const m = { aa: num('aaPayoffH'), ab: num('abPayoffH'), ba: num('baPayoffH'), bb: num('bbPayoffH') };
+      const key = [m.aa, m.ab, m.ba, m.bb, opts.length].join(',');
+      if (c.smartPick && m.aa > 0 && key !== matrixKey) {           // a new matrix is on screen: compute the pick once per matrix
+        const names = opts.map(o => o.textContent.trim().toUpperCase());
+        const r = tourneyBestPick(m, names, { sims: c.sims, yomiBoost: c.yomiBoost, attachment: c.attachment });
+        chosen = opts[r.pick] ? opts[r.pick].value : null; matrixKey = key;
+        PC.log('tourney', { matrix: key, pick: names[r.pick], ev: Math.round(r.expected[r.pick]) });
+      }
+      if (chosen !== null) setPick(chosen);                            // keep it set while the tournament runs
+      if (now - last < c.tickMs) return;
       if (!run.disabled) {
-        const opts = [...pick.options].filter(o => o.value !== '10'); const best = opts[opts.length - 1];
-        if (best && pick.value !== best.value) { pick.value = best.value; pick.dispatchEvent(new Event('change', { bubbles: true })); }
-        run.click(); last = now; count('tourneysRun');
-      } else if (!nt.disabled && num('operations') >= c.minOps && num('yomiDisplay') < c.stopAtYomi) { nt.click(); last = now; count('tourneysStarted'); }
+        if (!c.smartPick || chosen === null) { const best = opts[opts.length - 1]; if (best) setPick(best.value); }
+        if (click('btnRunTournament')) { last = now; count('tourneysRun'); }
+      } else if (!nt.disabled && num('operations') >= c.minOps && num('yomiDisplay') < c.stopAtYomi) {
+        if (click('btnNewTournament')) { last = now; count('tourneysStarted'); }
+      }
     });
   }
 
@@ -272,17 +472,35 @@
     });
   }
 
+  // stage 1: clippers (AutoClippers to the MegaClipper unlock, then by clips per dollar), marketing (payback rule), engine upgrades
+  PC.every('clippers', PC.cfg.clippers.tickMs, () => {
+    if (PC.stage() !== 1) return;
+    const megaBtn = $('btnMakeMegaClipper');
+    const s = { autoLevel: num('clipmakerLevel2'), autoCost: num('clipperCost'), megaCost: num('megaClipperCost'), megaVisible: vis(megaBtn), funds: num('funds') };
+    const u = unitChoice(s, PC.cfg.clippers);
+    if (u && click(u === 'mega' ? 'btnMakeMegaClipper' : 'btnMakeClipper')) count('clip_' + u);
+  });
+  PC.every('marketing', PC.cfg.marketing.tickMs, () => {
+    if (PC.stage() !== 1) return;
+    const s = { adCost: num('adCost'), revPerSec: num('avgRev'), funds: num('funds') };
+    if (marketingDecision(s, PC.cfg.marketing) && click('btnExpandMarketing')) { count('marketing'); PC.log('marketing', s); }
+  });
+  PC.every('investUp', PC.cfg.investUp.tickMs, () => {
+    const s = { cost: num('investUpgradeCost'), yomi: num('yomiDisplay') };
+    if (investUpgradeDecision(s, PC.cfg.investUp) && click('btnImproveInvestments')) { count('investUp'); PC.log('investUp', s); }
+  });
+
   PC.every('stage2', PC.cfg.stage2.tickMs, () => {
     if (PC.stage() !== 2) return;
     const en = id => { const b = $(id); return !!b && !b.disabled && vis(b); };
-    const s = { perf: num('performance'), prod: num('powerProductionRate'), cons: num('powerConsumptionRate'),
-                factories: num('factoryLevelDisplay'), harvesters: num('harvesterLevelDisplay'), wireDrones: num('wireDroneLevelDisplay'),
+    const s = { perf: big('performance'), prod: big('powerProductionRate'), cons: big('powerConsumptionRate'),
+                factories: big('factoryLevelDisplay'), harvesters: big('harvesterLevelDisplay'), wireDrones: big('wireDroneLevelDisplay'),
                 afford: { farm: en('btnMakeFarm'), factory: en('btnMakeFactory'), harvester: en('btnMakeHarvester'), wire: en('btnMakeWireDrone') } };
     if (PC.cfg.stage2.mode === 'spend') {
       const ids = ['btnFarmx100', 'btnFarmx10', 'btnMakeFarm', 'btnHarvesterx1000', 'btnHarvesterx100', 'btnHarvesterx10', 'btnMakeHarvester',
                    'btnWireDronex1000', 'btnWireDronex100', 'btnWireDronex10', 'btnMakeWireDrone', 'btnMakeFactory'];
       const afford = {}; ids.forEach(id => { afford[id] = en(id); });
-      const id = stage2Spend({ prod: s.prod, cons: s.cons, farms: num('farmLevel'), harvesters: s.harvesters, wireDrones: s.wireDrones, afford }, PC.cfg.stage2);
+      const id = stage2Spend({ prod: s.prod, cons: s.cons, farms: big('farmLevel'), harvesters: s.harvesters, wireDrones: s.wireDrones, factories: s.factories, afford }, PC.cfg.stage2);
       if (id) { click(id); count('s2_' + id); }
       return;
     }
@@ -303,8 +521,7 @@
   (function () {
     const key = d => 'probe' + d + 'Display';
     const alloc = () => { const a = {}; PC.cfg.probeTune.dims.forEach(d => { a[d] = num(key(d)); }); return a; };
-    const mult = { thousand: 1e3, million: 1e6, billion: 1e9, trillion: 1e12, quadrillion: 1e15, quintillion: 1e18, sextillion: 1e21, septillion: 1e24, octillion: 1e27, nonillion: 1e30 };
-    const pn = id => { const m = String(($(id) || {}).textContent || '').match(/([\d.,]+)\s*([a-z]+)?/i); return m ? parseFloat(m[1].replace(/,/g, '')) * (mult[(m[2] || '').toLowerCase()] || 1) : 0; };
+    const pn = big;                                       // shared word-aware parser
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const press = (kind, d) => { const b = $('btn' + kind + 'Probe' + d); if (b && !b.disabled) { b.click(); return true; } return false; };
     // the game refreshes button states on its own tick, so wait and retry before giving up on a press
@@ -349,8 +566,7 @@
 
   // swarm balance module (stage three): keeps Harvester/Wire drone counts in step with one swinging design point and re-synchronizes a disorganized swarm
   (function () {
-    const mult = { thousand: 1e3, million: 1e6, billion: 1e9, trillion: 1e12, quadrillion: 1e15, quintillion: 1e18, sextillion: 1e21, septillion: 1e24, octillion: 1e27, nonillion: 1e30 };
-    const cnt = re => { const m = (doc.body.innerText.match(re) || [])[1]; if (!m) return 0; const q = m.match(/([\d.,]+)\s*([a-z]+)?/i); return q ? parseFloat(q[1].replace(/,/g, '')) * (mult[(q[2] || '').toLowerCase()] || 1) : 0; };
+    const cnt = re => parseBig((doc.body.innerText.match(re) || [])[1]);   // shared word-aware parser
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const press = async id => { for (let i = 0; i < 6; i++) { const b = $(id); if (b && !b.disabled) { b.click(); await sleep(250); return true; } await sleep(250); } return false; };
     let busy = false;
@@ -368,6 +584,68 @@
       } finally { busy = false; }
     });
   })();
+
+  // ---------- run support: milestone log, backups, gate runner, Think bursts, readiness checks ----------
+  // milestone log: elapsed time since the run started (PC.startClock() at the first clip of a fresh game) for every stage change,
+  // project that disappears from the list (bought), new game message and manual mark. Stored in localStorage so it survives reloads.
+  { const MKEY = 'pcbot_milestones', TKEY = 'pcbot_t0';
+    const load = () => { try { return JSON.parse(root.localStorage.getItem(MKEY) || '[]'); } catch (e) { return []; } };
+    const fmt = ms => { const s = Math.round(ms / 1000); return Math.floor(s / 3600) + 'h' + String(Math.floor(s / 60) % 60).padStart(2, '0') + 'm' + String(s % 60).padStart(2, '0') + 's'; };
+    PC.startClock = (t) => { root.localStorage.setItem(TKEY, String(t || Date.now())); root.localStorage.setItem(MKEY, '[]'); PC.mark('run start'); return 'clock started'; };
+    PC.mark = (event, data) => { const t0 = +root.localStorage.getItem(TKEY) || Date.now(), list = load();
+      const e = { at: fmt(Date.now() - t0), ms: Date.now() - t0, event, ...(data || {}) }; list.push(e); if (list.length > 600) list.shift();
+      try { root.localStorage.setItem(MKEY, JSON.stringify(list)); } catch (err) {} PC.log('milestone', e); return e; };
+    PC.milestones = () => load();
+    let lastStage = null, lastProjects = null, lastMsg = '';
+    PC.every('milestones', 1000, () => {
+      const st = PC.stage(); if (lastStage !== null && st !== lastStage) PC.mark('stage ' + lastStage + ' -> ' + st); lastStage = st;
+      const names = [...doc.querySelectorAll('#projectListTop button')].map(b => projectName(b.innerText));
+      if (lastProjects) lastProjects.filter(n => !names.includes(n)).forEach(n => PC.mark('project gone (bought?): ' + n));
+      lastProjects = names;
+      const msg = (($('readout1') || {}).textContent || '').trim();
+      if (msg && msg !== lastMsg && !/^(Processor|Memory) added/.test(msg)) PC.mark('message: ' + msg.slice(0, 120));
+      lastMsg = msg;
+    });
+  }
+
+  // backup: a copy of the game's own save keys under a new key (nothing of the game is changed; the game autosaves every ~25 s)
+  PC.backup = label => { const bk = {}; Object.keys(root.localStorage).filter(k => /^save/.test(k)).forEach(k => { bk[k] = root.localStorage.getItem(k); });
+    const key = 'pc_backup_' + String(label || 'manual').replace(/\W+/g, '_').slice(0, 40) + '_' + Date.now();
+    try { root.localStorage.setItem(key, JSON.stringify(bk)); return key; } catch (e) { return null; } };
+
+  // gate runner for the pre-approved irreversible steps: exactly one visible, enabled button whose label matches; backup first; click; log.
+  // Usage: await __pcbot.gate('Release the HypnoDrones'); await __pcbot.gate('Make Paperclip', { times: 100 }).
+  PC.gate = async (target, opts) => {
+    const o = Object.assign({ times: 1, gapMs: 60 }, opts || {});
+    if (/^quantum temporal reversion$/i.test(target)) return { ok: false, why: 'refused: Quantum Temporal Reversion resets the game' };
+    const found = [...doc.querySelectorAll('button')].filter(b => vis(b) && gateMatch(b.innerText, target));
+    if (found.length !== 1) return { ok: false, why: found.length ? 'ambiguous (' + found.length + ' buttons)' : 'not on screen', target };
+    if (found[0].disabled) return { ok: false, why: 'disabled (not affordable yet)', target };
+    const backup = PC.backup(target);
+    if (PC.cfg.dryRun) { PC.log('dry', { would: 'gate ' + target, times: o.times }); return { ok: true, dryRun: true, backup }; }
+    let n = 0;
+    for (let i = 0; i < o.times; i++) { const b = [...doc.querySelectorAll('button')].find(x => vis(x) && !x.disabled && gateMatch(x.innerText, target));
+      if (!b) break; b.click(); n++; if (o.times > 1) await new Promise(r => setTimeout(r, o.gapMs)); }
+    PC.mark('gate: ' + target, { clicks: n, backup });
+    return { ok: n > 0, clicks: n, backup };
+  };
+
+  // Think burst: slider to `value` for at most `seconds` (bounded), then back; reports the gift points gained (processors + memory)
+  PC.burst = async (seconds, value) => {
+    const sl = $('slider'); if (!sl) return { ok: false, why: 'no slider' };
+    const set = v => { sl.value = v; sl.dispatchEvent(new Event('input', { bubbles: true })); sl.dispatchEvent(new Event('change', { bubbles: true })); };
+    const keep = sl.value, before = num('processors') + num('memory'), secs = Math.min(seconds || 60, 180);
+    if (PC.cfg.dryRun) { PC.log('dry', { would: 'burst ' + secs + 's' }); return { ok: true, dryRun: true }; }
+    set(value == null ? 200 : value); await new Promise(r => setTimeout(r, secs * 1000)); set(keep);
+    const gained = num('processors') + num('memory') - before; PC.log('burst', { secs, gained }); return { ok: true, secs, gained };
+  };
+
+  // Space Exploration readiness: the bundle the project needs (matter gone, 10M stored power, 5e27 unused clips, 120k ops incl. overflow)
+  PC.seReady = () => { const r = { availableMatter: big('availableMatterDisplay'), storedPower: big('storedPower'), batteries: big('batteryLevel'),
+      unusedClips: big('unusedClipsDisplay'), ops: num('operations') };
+    r.missing = []; if (r.availableMatter > 0) r.missing.push('matter not used up'); if (r.storedPower < 1e7) r.missing.push('stored power < 10M (batteries ' + r.batteries + ')');
+    if (r.unusedClips < 5e27) r.missing.push('unused clips < 5e27 (Disassemble All on factories refunds them)'); if (r.ops < 120000) r.missing.push('ops < 120k');
+    r.ready = r.missing.length === 0; return r; };
 
   // ---------- status + panel ----------
   PC.status = () => {

@@ -1,6 +1,6 @@
 # Playbook: Universal Paperclips
 
-What worked, what did not, and the numbers behind it, from one complete run (start to the final paperclips) played through browser tools with a person watching and suggesting. Numbers depend on scale and on the choices made, so treat them as starting points and re-measure. The order in which things were learned, with every wrong turn, is in [docs/run-log.md](docs/run-log.md). General rules for any game are in [AGENT_BRIEFING.md](AGENT_BRIEFING.md). The causal map is [docs/dynamics.md](docs/dynamics.md); how to choose script parameters and stop points is [docs/script-parameters.md](docs/script-parameters.md).
+What worked, what did not, and the numbers behind it, from one complete run (start to the final paperclips) played through browser tools with a person watching and suggesting. Numbers depend on scale and on the choices made, so treat them as starting points and re-measure. The order in which things were learned, with every wrong turn, is in [docs/run-log.md](docs/run-log.md). **For the next run, start with [STRATEGY.md](STRATEGY.md)** (the speed strategy derived from the game source and this playbook). General rules for any game are in [AGENT_BRIEFING.md](AGENT_BRIEFING.md). The causal map is [docs/dynamics.md](docs/dynamics.md); how to choose script parameters and stop points is [docs/script-parameters.md](docs/script-parameters.md).
 
 ## 0. The route on one page
 
@@ -79,8 +79,8 @@ Clip rate during stage 3 in this run: about 3e33 per second (factory-capped) -> 
 
 ### 4.4 Swarm, Think, Processors, creativity
 
-- The swarm is the drones the probes build. "Entertain the Swarm" (10,000 to 20,000 creativity) turns Bored to Active. Gifts give **Trust**, spent on Processors or Memory by the script (`trust.prefer`: the value is `'processor'` or `'memory'`; a typo silently buys Memory).
-- Creativity per second rises with Processors in steps, not a ceiling: 32 -> 20, 43 -> 33, 57 to 86 -> 50 (a plateau), 101 -> 105, 133 -> 141, 584 -> 910, 964 -> 1,625. Rule out other causes (Compute, operations overflow, AutoTourney) before calling a plateau a cap: none of them mattered.
+- The swarm is the drones the probes build. "Entertain the Swarm" (10,000 to 20,000 creativity) turns Bored to Active. Gifts give **gift points** (a separate counter, not Trust; the first run's notes called them Trust), each spent as +1 processor or +1 memory through the same buttons; the script chooses by `trust.prefer` (`'processor'`, `'memory'`, or `'auto'`: memory to a target, then processors). A typo once silently bought Memory.
+- Creativity per second rises with Processors in steps, not a ceiling: 32 -> 20, 43 -> 33, 57 to 86 -> 50 (a plateau), 101 -> 105, 133 -> 141, 584 -> 910, 964 -> 1,625. The game source explains the steps: below ~97 processors creativity comes as +1 every ceil(400/speed) ticks (so the rate jumps when the ceiling changes); above that it adds speed/400 per tick. Rule out other causes (Compute, operations overflow, AutoTourney) before calling a plateau a cap: none of them mattered.
 - Think costs production only when the drones working are fewer than discovery can use. Measure clips per probe at slider 0 and at the target: with about 1e15 drones of each kind, 0 to 180 all gave the same value (ratios 0.99 to 1.00); with a small swarm or no wire stock, Think stopped production. Never put the slider at 200 (zero work). While Think runs, factories burn the wire stockpile; with stocks at 0 and drones in excess, nothing is lost.
 - Processors only matter while creativity-priced projects exist. After the last Threnody the list was empty and 2 to 9 million creativity sat unused. Limerick (cont.), 1,000,000 creativity, was the one thing it bought (no visible effect).
 
@@ -152,6 +152,16 @@ Clip rate during stage 3 in this run: about 3e33 per second (factory-capped) -> 
 The overall strategy is now known, so the next run is for learning the early stages properly and for two skills that decide everything else:
 
 1. **Setting parameters and stop points for scripts.** Derive each number from a measurement, give each loop a count/time cap and a metric guard, test with a dry run, and re-check when the scale changes by 10x. The method and the table of every module are in [docs/script-parameters.md](docs/script-parameters.md).
-2. **Making the dynamics explicit: what hangs together and what causes what.** Before changing anything, find its chain in [docs/dynamics.md](docs/dynamics.md), name the upstream stock and the downstream stage, and judge the change on the metric one step downstream. Extend the map where stage 1 is only a hypothesis.
+2. **Making the dynamics explicit: what hangs together and what causes what.** Before changing anything, find its chain in [docs/dynamics.md](docs/dynamics.md), name the upstream stock and the downstream stage, and judge the change on the metric one step downstream. The stage-1 hypotheses were replaced by source-derived formulas in STRATEGY.md section 2-3.
 
 Stage-1 questions to answer with measurements: the revenue-maximizing price and how the controller should track it; when AutoClippers stop being worth it; Processors versus Memory by what a named project needs; investment return per risk level against the wire floor; which resource (operations or Trust) is late for the HypnoDrones gate; live tests of the stage-one modules. Also decide, with the person, whether to try **Accept** (a new universe) once the early stages have been relearned.
+
+## 11. Corrections from the game source (read after the first run)
+
+- Swarm gifts are gift points spent on processors or memory, not Trust.
+- Quantum Compute adds the whole click value while below the cap (~7.7k-15k ops per second with a fast clicker), and with 8+ chips overflow above the cap stops decaying and banks up. In the first run Compute was treated as a minor helper; it is the operations engine.
+- Strategic Modeling appears after Donkey Space (250 creativity); Hypno Harmonics after Catchy Jingle; the first stage-2 project (Tóth Tubule Enfolding) needs the stage-1 Tóth Sausage Conjecture.
+- Name the battles does not add max trust directly; it switches honor on, and Increase Max Trust (91,118 honor, fixed) adds +10 points.
+- Threnody is repeatable without a cap (creativity +10k and Yomi +4k per purchase). The first run's "no further Threnody after Pancorbo 2" was probably its trigger: it needs all probe trust allocated (used = max).
+- Total clips at the end are 3.0e55 (30 septendecillion), not 3.0e64.
+- The tournament pick can be computed exactly from the matrix on screen; the userscript does it (+24% Yomi over the best fixed pick, +35% with Strategic Attachment).

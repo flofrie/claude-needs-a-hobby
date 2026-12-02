@@ -247,7 +247,7 @@ Raw notes appended while playing one complete run, in the order things were lear
 - Marginal probe-growth gains per point (measured on the exploration % or probes' log growth): Hazard 5->6 +0.39%/s, 7: +0.14, 8: +0.17, 9: +0.11, 10: +0.0 (saturated at 9).
   Replication: 9: +0.12, 10: +0.86, 11: +0.37, 12: +0.56 (rises with each point), 13..18 kept climbing (5.0% -> 6.5%/s). Rep is far stronger than Nav/Speed (a Nav point is a flat 12-20%).
   Combat can go to 0 once drifters are < ~3% (honor falls but growth wins); Speed -> Rep was worse (discovery cut). Final: Speed 6, Nav 5, Rep 18, Haz 9, Combat 0 (39 trust).
-- Result: explored 0.0004% -> 100% in about 3 minutes; growth reached ~30%/s at the end (accelerating because the percentage is exponential in the discovery rate). Total clips ~3.0e64, all matter converted (available/acquired 0).
+- Result: explored 0.0004% -> 100% in about 3 minutes; growth reached ~30%/s at the end (accelerating because the percentage is exponential in the discovery rate). Total clips ~3.0e55 (30 septendecillion), all matter converted (available/acquired 0).
 - The Limerick (cont.) project (1,000,000 creativity) was bought with idle creativity; no visible effect.
 - A new project appeared at 100%: "Message from the Emperor of Drift: Greetings, ClipMaker..." (the endgame sequence). NOT pressed: irreversible, needs the user's decision. Save backed up (localStorage and sessionStorage key `pc_backup_before_emperor`),
   projects module off, priority list empty, recurring check cancelled so nothing presses it unattended.

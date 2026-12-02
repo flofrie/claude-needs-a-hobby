@@ -115,4 +115,118 @@ t('wireRolls scales with price and funds, and respects the per-tick cap', () => 
   assert.strictEqual(h.wireRolls(8000, 1e6, 100, c), 1);   // one spool lifts it above the threshold
 });
 
+
+// ---------- 0.2.0: strategy framework ----------
+const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let x = Math.imul(seed ^ seed >>> 15, 1 | seed); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; };
+const ALL = ['RANDOM', 'A100', 'B100', 'GREEDY', 'GENEROUS', 'MINIMAX', 'TIT FOR TAT', 'BEAT LAST'];
+
+t('parseBig reads number words up to septendecillion', () => {
+  assert.strictEqual(h.parseBig('1,234'), 1234);
+  assert.strictEqual(h.parseBig('4.2 billion'), 4.2e9);
+  assert.strictEqual(h.parseBig('30 septendecillion'), 30e54);
+  assert.strictEqual(h.parseBig('-2,695'), -2695);
+  assert.strictEqual(h.parseBig(null), 0);
+});
+
+t('tourneySimulate reproduces a hand-computed tournament (pairing order, self-play counted twice)', () => {
+  // A100 vs B100, aa=10 ab=1 ba=1 bb=1: rounds (h,v) = (0,0) (0,1) (1,1) (1,0), 10 moves each
+  const r = h.tourneySimulate({ aa: 10, ab: 1, ba: 1, bb: 1 }, ['A100', 'B100'], rng(1), [1, 1]);
+  assert.deepStrictEqual(r.score, [220, 40]);
+  const pay = h.tourneyPayouts(r.score, 1, false);
+  assert.deepStrictEqual(pay, [220, 40]);                       // winner beats 1; last place pays score x 1
+  assert.strictEqual(h.tourneyBestPick({ aa: 10, ab: 1, ba: 1, bb: 1 }, ['A100', 'B100']).pick, 0);
+});
+
+t('ties rank the earlier strategy first, as the game does', () => {
+  const r = h.tourneySimulate({ aa: 5, ab: 5, ba: 5, bb: 5 }, ['A100', 'B100'], rng(2), [1, 1]);
+  assert.deepStrictEqual(r.score, [200, 200]);
+  assert.strictEqual(h.tourneyBestPick({ aa: 5, ab: 5, ba: 5, bb: 5 }, ['A100', 'B100']).pick, 0);
+  // Strategic Attachment: a tie for first still pays the +50,000 to both
+  assert.deepStrictEqual(h.tourneyPayouts([300, 300, 100], 1, true), [300 * 2 + 50000, 300 * 1 + 50000, 100 + 30000]);
+});
+
+t('the computed pick beats every fixed pick on average (Monte Carlo over random matrices)', () => {
+  const R = rng(42); let best = 0; const fixed = new Array(ALL.length).fill(0);
+  for (let k = 0; k < 120; k++) {
+    const m = { aa: 1 + Math.floor(R() * 10), ab: 1 + Math.floor(R() * 10), ba: 1 + Math.floor(R() * 10), bb: 1 + Math.floor(R() * 10) };
+    const choice = h.tourneyBestPick(m, ALL, { sims: 60, rnd: R });
+    const real = h.tourneyPayouts(h.tourneySimulate(m, ALL, R, [1, 1]).score, 1, false);   // one actual tournament
+    best += real[choice.pick]; real.forEach((y, i) => { fixed[i] += y; });
+  }
+  fixed.forEach((y, i) => assert.ok(best > y, 'computed pick should beat fixed ' + ALL[i] + ': ' + best + ' vs ' + y));
+  assert.ok(best > 1.15 * Math.max(...fixed), 'at least 15% over the best fixed pick');
+});
+
+t('growthAllocation reproduces the strategy table (Hazard by the marginal rule, rest Replication)', () => {
+  const a20 = h.growthAllocation(20, { elliptic: true, speed: 2, nav: 1, combat: 2 });
+  assert.deepStrictEqual([a20.Speed, a20.Nav, a20.Combat, a20.Haz, a20.Rep], [2, 1, 2, 5, 10]);
+  const a20pre = h.growthAllocation(20, { elliptic: false, speed: 2, nav: 1, combat: 2 });
+  assert.deepStrictEqual([a20pre.Haz, a20pre.Rep], [6, 9]);
+  const a30 = h.growthAllocation(30, { elliptic: true, speed: 2, nav: 1, combat: 3 });
+  assert.deepStrictEqual([a30.Haz, a30.Rep], [5, 19]);
+  const a40 = h.growthAllocation(40, { elliptic: true, speed: 2, nav: 2, combat: 3 });
+  assert.deepStrictEqual([a40.Haz, a40.Rep], [5, 28]);
+  assert.ok(Math.abs(h.growthRate(a20, { elliptic: true, trust: 20 }) - 0.034) < 0.002);
+  assert.strictEqual(h.growthAllocation(3, { speed: 2, nav: 2 }), null);   // minimums do not fit
+  assert.ok(Math.abs(h.hazardLoss(3, false) - 0.0543) < 0.0005 && Math.abs(h.hazardLoss(10, false) - 0.0083) < 0.0005);   // 1/(3*haz^1.6+1)
+});
+
+t('wire buying: emergency when nearly out, otherwise only in the cheap half of the observed cycle', () => {
+  const c = h.DEFAULTS.wire, recent = [14, 16, 18, 20, 22, 24, 26];
+  assert.ok(h.wireBuyDecision({ wire: 100, funds: 1000, cost: 26, recent }, c) >= 1);        // nearly out: buy even when dear
+  assert.strictEqual(h.wireBuyDecision({ wire: 8000, funds: 1000, cost: 25, recent }, c), 0); // dear and not urgent: wait
+  assert.ok(h.wireBuyDecision({ wire: 8000, funds: 1000, cost: 15, recent }, c) >= 1);        // cheap: stock up
+  assert.strictEqual(h.wireBuyDecision({ wire: 30000, funds: 1000, cost: 15, recent }, c), 0); // enough stock
+  assert.strictEqual(h.wireBuyDecision({ wire: 100, funds: 10, cost: 26, recent }, c), 0);     // cannot afford
+});
+
+t('clippers: AutoClippers to the MegaClipper unlock, then by clips per dollar; marketing by payback', () => {
+  const c = h.DEFAULTS.clippers;
+  assert.strictEqual(h.unitChoice({ autoLevel: 10, autoCost: 20, megaCost: 0, megaVisible: false, funds: 500 }, c), 'auto');
+  assert.strictEqual(h.unitChoice({ autoLevel: 80, autoCost: 2000, megaCost: 0, megaVisible: false, funds: 5000 }, c), null);
+  assert.strictEqual(h.unitChoice({ autoLevel: 80, autoCost: 2000, megaCost: 5000, megaVisible: true, funds: 9000 }, c), 'mega');
+  assert.strictEqual(h.unitChoice({ autoLevel: 80, autoCost: 2000, megaCost: 5000, megaVisible: true, funds: 3000 }, c), null); // save for the better unit
+  const m = h.DEFAULTS.marketing;
+  assert.strictEqual(h.marketingDecision({ adCost: 1000, revPerSec: 100, funds: 5000 }, m), true);   // pays back in 100 s
+  assert.strictEqual(h.marketingDecision({ adCost: 10000, revPerSec: 100, funds: 50000 }, m), false); // 1,000 s
+});
+
+t('trust waypoints and gift allocation', () => {
+  const plan = h.DEFAULTS.trust.plan;
+  assert.strictEqual(h.trustAllocNext({ proc: 1, mem: 1, free: 1 }, plan), 'proc');
+  assert.strictEqual(h.trustAllocNext({ proc: 5, mem: 1, free: 1 }, plan), 'mem');
+  assert.strictEqual(h.trustAllocNext({ proc: 5, mem: 10, free: 1 }, plan), 'mem');     // memory to 35 for the chips
+  assert.strictEqual(h.trustAllocNext({ proc: 5, mem: 35, free: 1 }, plan), 'proc');    // then toward 41/59
+  assert.strictEqual(h.trustAllocNext({ proc: 41, mem: 50, free: 1 }, plan), 'mem');
+  assert.strictEqual(h.trustAllocNext({ proc: 5, mem: 35, free: 0 }, plan), null);
+  assert.strictEqual(h.giftChoice({ mem: 80, proc: 41 }, { memTarget: 125 }), 'mem');
+  assert.strictEqual(h.giftChoice({ mem: 125, proc: 41 }, { memTarget: 125 }), 'proc');
+  assert.strictEqual(h.investUpgradeDecision({ cost: 658, yomi: 1000 }, h.DEFAULTS.investUp), true);
+  assert.strictEqual(h.investUpgradeDecision({ cost: 658, yomi: 1000 }, { maxCost: 5000, yomiReserve: 3000 }), false);
+});
+
+t('stage2Spend factory ladder: factories first up to the next target, only with drones to feed them', () => {
+  const c = h.DEFAULTS.stage2, aff = (...ids) => ids.reduce((o, i) => (o[i] = true, o), {});
+  const s = o => Object.assign({ prod: 10000, cons: 1000, farms: 200, harvesters: 20, wireDrones: 20, factories: 5 }, o);
+  assert.strictEqual(h.stage2Spend(s({ afford: aff('btnMakeFactory', 'btnHarvesterx10') }), c), 'btnMakeFactory');
+  assert.strictEqual(h.stage2Spend(s({ harvesters: 2, wireDrones: 2, afford: aff('btnMakeFactory', 'btnHarvesterx10') }), c), 'btnHarvesterx10'); // too few drones
+  assert.strictEqual(h.stage2Spend(s({ factories: 60, afford: aff('btnMakeFactory', 'btnHarvesterx10') }), c), 'btnHarvesterx10');               // past the ladder
+});
+
+t('honorNext: Max Trust when affordable, Monument before any Threnody', () => {
+  assert.strictEqual(h.honorNext({ canMaxTrust: true, honor: 95000, maxTrustCost: 91117.99 }), 'maxTrust');
+  assert.strictEqual(h.honorNext({ honor: 0, monumentListed: true, monumentAffordable: false, threnodyAffordable: true }), 'wait');
+  assert.strictEqual(h.honorNext({ honor: 0, monumentListed: true, monumentAffordable: true }), 'monument');
+  assert.strictEqual(h.honorNext({ honor: 0, monumentListed: false, threnodyAffordable: true }), 'threnody');
+});
+
+t('never-buy list covers Quantum Temporal Reversion; gate labels match exactly', () => {
+  const b = [{ name: 'Quantum Temporal Reversion', disabled: false }];
+  assert.strictEqual(h.pickProject(b, [{ re: '.*' }], [], h.HARD_NEVER), null);
+  assert.strictEqual(h.gateMatch('Release the HypnoDrones (100 Trust) A new era', 'Release the HypnoDrones'), true);
+  assert.strictEqual(h.gateMatch('HypnoDrones (70,000 ops)', 'Release the HypnoDrones'), false);
+  assert.strictEqual(h.gateMatch('Make Paperclip', 'Make Paperclip'), true);
+  assert.strictEqual(h.gateMatch('Make Paperclips faster', 'Make Paperclip'), false);
+});
+
 console.log('\n' + n + ' tests passed');

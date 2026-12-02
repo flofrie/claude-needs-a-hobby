@@ -1,6 +1,6 @@
 # Dynamics: what depends on what
 
-A causal map of the game, so that parameters and stop points can be reasoned about instead of guessed. Arrows mean "raises" unless stated. Everything marked (measured) was observed in the first run with numbers in [../PLAYBOOK.md](../PLAYBOOK.md); everything marked (hypothesis) is my reading and should be tested in the next run, especially for stage 1.
+A causal map of the game, so that parameters and stop points can be reasoned about instead of guessed. Arrows mean "raises" unless stated. Everything marked (measured) was observed in the first run with numbers in [../PLAYBOOK.md](../PLAYBOOK.md); everything marked (hypothesis) is my reading and should be tested in the next run. The exact formulas from the game's source (operations, creativity, tournaments, trust, swarm, probes) are in [../STRATEGY.md](../STRATEGY.md) sections 2-5; where they differ from this map, the source wins.
 
 How to use it: before changing a parameter or writing a controller, find the chain it sits in, name the stock upstream and the stage downstream, and decide which metric would move first and which would move last. A change is judged on the metric one step downstream of it, not on the final output.
 
@@ -21,7 +21,7 @@ quantum Compute ──> operations above the cap (decays to the cap in ~8 s: spe
 - (measured) A price controller needs three numbers: stock of unsold clips, whether what is made is sold, and the revenue rate. Raise only when stock is gone and everything made sells; lower when unsold stock piles up.
 - (measured) Unit purchases: price escalates about 8% per unit; compare output per dollar between unit types and use a ratio rule (buy while cost x ratio <= wealth).
 - (measured) Wire is a consumable input: a stock near zero stops production; a controller must keep a floor, and depositing all funds into investments can starve it.
-- (hypothesis, test in the next run) Time to the HypnoDrones gate is dominated by operations and Trust, not by clips; measure which of the two is late at 5-minute intervals.
+- (source) Operations stop being the limit once Quantum Compute runs with 8+ chips (overflow banks); Strategic Modeling waits for Donkey Space (250 creativity), so early creativity is on the critical path; the last 33 trust come from clip milestones and Tokens of Goodwill, so late stage 1 is a clips-and-money grind. Income ≈ 4.35 × demand multipliers × clips/s^0.13: demand multipliers dominate.
 
 ## Stage 2: Earth (about 6e27 g of matter)
 
@@ -71,5 +71,5 @@ Operations must stay at the cap until the Processors step; after it nothing rege
 
 - A stock at 0 can mean "fully used" (feed-limited) or "never produced" (feed broken): read the feed rate next to it.
 - A lever that looks free (Think, Hazard 10, a Navigation point) is free only while something else is the limit or buffers it.
-- Gifts give Trust, not Processors or Memory directly: a configuration value decided where they went.
+- Gifts give gift points, spent as processors or memory; a configuration value decided which (the first run's notes wrongly called them Trust).
 - Two controllers can fight over one resource (a project list and a saved creativity target; a balancing module and a manual allocation).

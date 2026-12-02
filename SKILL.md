@@ -10,7 +10,7 @@ A skill for playing an unfamiliar browser game well, learned by playing Universa
 ## How to start
 
 1. Read `AGENT_BRIEFING.md` (the working rules for any game): what you may and may not touch, how to look at the screen every round, how to test, how to think about bottlenecks, how to write safe scripts, and the generic lessons from a full run.
-2. If the game is Universal Paperclips, read `PLAYBOOK.md`: the route on one page, the rules that held in every stage, stage-by-stage numbers and levers, the ending, recipes, mistakes and a faster route. `docs/run-log.md` has the chronological notes behind it.
+2. If the game is Universal Paperclips, read `STRATEGY.md` first: the speed strategy (critical path, the resource engines with exact numbers from the game source, a stage-by-stage plan, the milestone ladder, risks, the run protocol and commands). Then `PLAYBOOK.md`: the route on one page, the rules that held in every stage, stage-by-stage numbers and levers, the ending, recipes, mistakes and a faster route. `docs/run-log.md` has the chronological notes behind it.
 3. Install the userscript (`README.md`) for the fast layer, and schedule the recurring check from `scripts/check-prompt.md` so you keep acting between prompts.
 
 ## The method in six sentences
@@ -24,7 +24,7 @@ A skill for playing an unfamiliar browser game well, learned by playing Universa
 
 ## What is where
 
-- `paperclips.user.js`: the userscript (stage 1 to 3 modules, `inventory()`, never-buy list); `tests/test.js` (12 unit tests, `node tests/test.js`); `tools/serve.sh`.
-- `scripts/`: `check-prompt.md` (recurring check), `stage3-helpers.js` (safe point moves, per-unit measurements, stocks, Think test, honor to Max Trust), `factory-boost.js` (guarded Factory dial), `tournament-log.js` (matrix and standings recorder), `swarm-slider.js`, `tournament-collector.js`.
+- `paperclips.user.js`: the userscript 0.2.0 (stage 1 to 3 modules, computed tournament pick, gate runner, milestone log, dry-run mode, `inventory()`, never-buy list); `tests/test.js` (23 unit tests, `node tests/test.js`); `tools/serve.sh`.
+- `scripts/`: `check-prompt.md` (recurring check, per stage), `stage3-helpers.js` (allocation to a target, safe point moves, per-unit measurements, stocks, Think test, combat win rate, honor step), `factory-boost.js` (guarded Factory dial), `tournament-log.js` (matrix and standings recorder), `swarm-slider.js`, `tournament-collector.js`.
 
 Use the userscript as a template for other games: parameterized thresholds, exact-name matching, a timer registry, logged decisions, and irreversible actions kept out of every automatic list.

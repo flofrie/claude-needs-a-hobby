@@ -36,6 +36,26 @@ Run each script for one full cycle while watching the metric, then leave it on o
 | factory boost (console) | guard: factories x10 or clips -60%, 28 s cap | measured: x680,000 in 0.7 s | needs one FREE point and flowing stocks; point returned at the end | earlier uncontrolled use halted production |
 | Think test (console) | ratio >= 0.9 against slider 0 | per-unit output | restore the slider; never 200 | misread a stockpile-buffered result as "free" |
 
+## Userscript 0.2.0 additions
+
+All modules press buttons through one `click()` that honours `__pcbot.set('dryRun', true)`: in dry-run they log what they would press and press nothing. Run every new module one cycle in dry-run on the fresh game before switching it on.
+
+| Module / tool | Parameters (defaults) | Where the value comes from | Stop / guard |
+|---|---|---|---|
+| tournaments (`smartPick`) | `sims 200`, `yomiBoost 1` (2 after Theory of Mind), `attachment false` (true after Strategic Attachment), `minOps 16000` | the game's tournament code, simulated exactly (`tourneyBestPick`); +24% Yomi over the best fixed pick, +35% with Attachment | pick computed once per matrix; RANDOM handled as a Monte Carlo average; ~1.5 ms per decision |
+| compute | `minOpsToClick 2000` (new), 15 ms fast gap | negative clicks subtract ops; −10,000 offers Quantum Temporal Reversion (a reset) | no clicks below 2,000 ops; QTR on the never-buy list; `stats.peakOverflow` shows banked ops |
+| wire (`mode 'cycle'`) | `emergencyInches 1500`, `targetInches 20000`, `cheapFraction 0.5`, `history 300` | the price follows base + 6·sin(n); every purchase raises the base by .05 | buys only in the cheap half of the observed range unless nearly out; per-tick cap |
+| trust (`prefer 'plan'`) | `plan [[5,1],[5,10],[5,35],[41,59]]` | Quantum needs 5 processors; chips 1-8 need ~35k cap; the Release split 41/59 (41 processors = 33 creativity/s) | only spends free trust; fallback split 33/67 if overflow does not bank |
+| trust (`prefer 'auto'`) | `memTarget 125` | stage-3 projects of 100k-125k ops (Reboot the Swarm, Elliptic Hull) | memory to the target, then processors |
+| clippers | `autoTarget 75`, `reserve 50` | MegaClippers unlock at 75 AutoClippers; Mega 500 clips/s per unit | buys only above the cash reserve; waits for the better unit |
+| marketing | `maxPaybackSec 120`, `reserve 50` | +10% demand per level; revenue ≈ demand multipliers × clips/s^0.13 | payback rule; reserve |
+| investUp | `maxCost 5000`, `yomiReserve 0` | each upgrade +.01 gain probability; cheap ones compound early | never below the Yomi reserve (set it to what CEV/World Peace need) |
+| stage2 (`factoryTargets`) | `[10, 20, 50]`, `minDronesPerFactory 2` | Upgraded / Hyperspeed / Supply Chain triggers | factories only with drones to feed them; power margin check after each purchase |
+| milestones | 1 s tick | game-clock comparison with the first run | passive |
+| `gate(name, {times})` | exact label | pre-approved irreversible steps | backup first; exactly one matching enabled button; refuses Quantum Temporal Reversion |
+| `burst(seconds)` | ≤ 180 s at slider 200 | gift points per percent of output lost rise with the slider | bounded; restores the slider; use only when drones are not the limit |
+| `seReady()` | — | Space Exploration bundle | read-only |
+
 ## Stop points that earned their place
 
 - **Count and time caps on every loop** (battery purchases, factory boost, balancer).
