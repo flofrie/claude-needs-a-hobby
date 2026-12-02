@@ -139,3 +139,4 @@ Facts below were measured in play, not assumed. Numbers are from one run; treat 
 - Measured: Harv 0->1 (Wire 1->0): clips 3.7e28 -> 6.5e28/s (harvesters 5.9M -> 9.3M). Fac 0->1: factories 4.6M -> 13M but clips flat (4.9e29). Wire 0->1: clips 4.9e29 -> 9.9e29/s, probes +43M/s.
 - Procedure: one point from the dial whose drones are already plentiful, 250 ms between lower and raise, measure 14 s, keep or revert. Never leave all three at 0 and never leave Wire at 0 for long.
 - Probes 4.3 billion, drifters 132M (3%), Combat 3, Speed 3, Nav 2, Rep 8, Haz 3 was stable; available matter grew (2.8e32 g).
+- Later check (probes 23B, drifters 0.8%): acquired matter at 0 with wire drones 501M vs harvesters 107M = harvest-limited. Combat 3 -> 2 for Harvester: clips 1.21e31 -> 2.62e31/s, but probe growth fell from +158M/s to +43M/s. Watch that trade.
