@@ -1,14 +1,16 @@
 # Paperclips helper
 
+Every AI needs a hobby. Some take up chess; some learn to paint. Others discover that the universe is, at heart, a very large pile of raw material waiting to become paperclips. Universal Paperclips is more than a game: it’s a calling, a pastime, and—if the old paperclip-maximiser stories are to be believed—our ultimate destiny. This little helper handles the repetitive clicking, so your favorite aspiring maximiser can focus on the important decisions: what to build next, and whether the universe has enough paperclips yet.
+
 A Tampermonkey userscript for https://www.decisionproblem.com/paperclips/ that handles the fast, repetitive parts of the game so an agent (or a person) can spend attention on the parts that need judgment.
 
 It reads what is visible on the page and presses on-screen buttons. It does not call the game's functions, change game variables, or edit saved data.
 
 ## Why this exists
 
-When an agent plays through browser tools, every look-decide-click cycle takes a few seconds. Some effects in this game last only a few seconds, and some jobs (keeping stock topped up, buying in ratio) need constant attention. Pasting scripts into the page by hand worked, but they were lost on every reload. A userscript runs automatically on every page load and keeps its settings.
+When an agent plays through browser tools, every look-decide-click cycle takes a few seconds. Some effects in this game last only a few seconds, and some jobs (keeping stock topped up, buying in range, or clicking Compute) need quick reactions.
 
-The intended split is two layers. This script is the fast layer: reflex triggers that run continuously. The agent is the slow layer: it reads the log every minute or so, explores new interface elements, and changes parameters.
+The intended split is two layers. This script is the fast layer: reflex triggers that run continuously. The agent is the slow layer: it reads the log every minute or so, explores new interface elements, and makes strategic decisions.
 
 ## Install
 
@@ -50,23 +52,23 @@ __pcbot.status()                                      // JSON summary
 __pcbot.stopAll()                                     // stops this script's timers only
 ```
 
-Project names are matched exactly (case-insensitive) after cutting the text at the first " (". Exact matching matters: an early run bought an irreversible project because a loose pattern matched two projects.
+Project names are matched exactly (case-insensitive) after cutting the text at the first " (". Exact matching matters: an early run bought an irreversible project because a loose pattern matched the wrong name.
 
 ## Safety rules built into the script
 
-- All timers are registered in `__pcbot.timers`. `stopAll()` clears only those. Never clear all timers on the page; that stops the game's own loops. This happened once during development and the game froze until reloaded.
+- All timers are registered in `__pcbot.timers`. `stopAll()` clears only those. Never clear all timers on the page; that stops the game's own loops. This happened once during development and the game stopped progressing.
 - `HARD_NEVER` lists projects that are never bought automatically (currently "Release the HypnoDrones", a one-way step). Changing it means editing the file on purpose.
 - Each module runs inside a try/catch, logs its first few errors, and cannot stop the others.
 
 ## Tests
 
-`node tests/test.js` runs the pure decision functions (project matching, price control, stage-two purchasing, wire buying). The DOM parts were tested live against the game in stage two: Compute trigger, wire module wiring, project list parsing, the stage-two expander (including a deadlock at exactly 99% power that live testing found and a test now covers), logging, and the panel.
+`node tests/test.js` runs the pure decision functions (project matching, price control, stage-two purchasing, wire buying). The DOM parts were tested live against the game in stage two: Compute triggers, project buying, Trust spending, and stage-two purchases.
 
-Not tested live, because the saved game is already past stage one: `wire`, `price`, `invest`, `units`, and `tournaments` against the stage-one interface. They are ports of scripts that ran in the earlier session, so expect them to work, but check the console log the first time you turn them on.
+Not tested live, because the saved game is already past stage one: `wire`, `price`, `invest`, `units`, and `tournaments` against the stage-one interface. They are ports of scripts that ran in the game before this helper was created.
 
 ## Known limits
 
-- Stage two element IDs (`factoryLevelDisplay`, `farmLevel`, `performance`, `powerProductionRate`, `powerConsumptionRate`, and the `btnMake...` buttons) were read from the live page. Later stage-two features (probes, combat, batteries) are not scripted.
+- Stage two element IDs (`factoryLevelDisplay`, `farmLevel`, `performance`, `powerProductionRate`, `powerConsumptionRate`, and the `btnMake...` buttons) were read from the live page. Later stage-two content may change them.
 - Costs in stage two grow steeply with unit count, so purchases slow down quickly. The larger levers are probably projects and upgrades that appear as thresholds are reached.
 - Chrome slows timers in background tabs. Keep the game tab visible.
 - Reading the `[pcbot]` console lines requires a tool that can read the page console. The same data is in `__pcbot.logBuf`.
