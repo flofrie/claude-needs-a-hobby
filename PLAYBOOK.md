@@ -68,3 +68,18 @@ Facts below were measured in play, not assumed. Numbers are from one run; treat 
   probes were lost to hazards; at 6 about 22% (small samples). Log lines say "WARNING: Risk of value drift increased".
 - New projects seen: Strategic Attachment (175,000 creativity, bonus Yomi), AutoTourney (50,000 creativity).
 - Probe launching is automated by `stage3` (20 clicks per 500 ms tick). Replication produces descendants on its own.
+
+## Probe design panel (stage 3): measured logic
+- A budget of Probe Trust points (bought with Yomi, 20 max; costs rise: 500, ... 24,197, 26,780, 29,446, 32,190, 35,012) spread over seven dials:
+  Speed (rate new matter is found), Exploration/Navigation, Self-Replication (probe births), Hazard Remediation (survival), and
+  Factory / Harvester / Wire Production (probes build clip-making drones on found matter; that is where clips come from).
+- With Factory, Harvester and Wire at 0, clips are frozen. One point each started production.
+- Same chain as stage 2: one stage limits at a time. Wire first (1 to 4 points: 2.6e20 to 4.8e21 clips/s), then Harvester (to 9.7e21),
+  later Factory. Speed was wasted: matter discovery was ~40,000 times faster than harvesting.
+- Replication must keep the probe count from shrinking (at Replication 1 the population fell ~5,000 per 8 s; at 2 it was flat).
+- Swarm in stage 3 = the drones the probes build (22k to 56k). It starts Bored: "Entertain the Swarm" (10,000 creativity) makes it Active.
+  Work/Think slider: Think only cost clips in tests (0: 1.1e23/s, 100: 6.6e22/s, 200: 0), gifts not worth it. "Reboot the Swarm" (100,000 ops) project exists.
+- `probeTune` module: coordinate ascent, one point move per cycle, keep it if clips/s rises 5% without shrinking the probe count. First two kept moves raised
+  clips/s 1.78e23 to 2.71e23. Bug found and fixed: raising right after lowering fails because button states update on the game's tick, which left a point
+  unallocated. Always wait and retry between lower and raise and check the total.
+- Hazard: most probes are lost to hazards (about 525k vs 217k to drift against 152k alive). Elliptic Hull Polytopes (125,000 ops) halves hazard damage. Keep Hazard at 7+.

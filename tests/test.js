@@ -79,6 +79,16 @@ t('stage2Spend with factoriesFirst buys factories, then power, never drones', ()
   assert.strictEqual(h.stage2Spend(Object.assign({}, base, { afford: { btnHarvesterx100: true } }), c), null);
 });
 
+t('tuneNextMove skips tried moves and respects minimum points; tuneScore penalises shrinking', () => {
+  const dims = ['Wire', 'Harv', 'Haz'], alloc = { Wire: 4, Harv: 3, Haz: 3 }, min = { Haz: 3 };
+  assert.deepStrictEqual(h.tuneNextMove(alloc, new Set(), dims, min), ['Wire', 'Harv']);
+  assert.deepStrictEqual(h.tuneNextMove(alloc, new Set(['Wire>Harv']), dims, min), ['Wire', 'Haz']);
+  assert.deepStrictEqual(h.tuneNextMove(alloc, new Set(['Wire>Harv', 'Wire>Haz', 'Harv>Wire']), dims, min), ['Harv', 'Haz']);
+  assert.strictEqual(h.tuneNextMove({ Wire: 0, Harv: 0, Haz: 3 }, new Set(), dims, min), null);   // nothing to give up
+  assert.strictEqual(h.tuneScore(100, -0.05, 0.01), 50);
+  assert.strictEqual(h.tuneScore(100, 0.02, 0.01), 100);
+});
+
 t('wireRolls scales with price and funds, and respects the per-tick cap', () => {
   const c = { lowInches: 12000, spoolInches: 5000, maxPerTick: 2 };
   assert.strictEqual(h.wireRolls(30000, 1e6, 100, c), 0);

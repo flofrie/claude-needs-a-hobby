@@ -29,7 +29,7 @@
   const HARD_NEVER = ['Release the HypnoDrones']; // irreversible; edit this file on purpose to change
   const DEFAULTS = {
     modules: { wire: true, compute: true, trust: true, projects: true, price: false,
-               tournaments: false, invest: false, units: false, stage2: false, stage3: false },
+               tournaments: false, invest: false, units: false, stage2: false, stage3: false, probeTune: false },
     wire:   { lowInches: 12000, spoolInches: 5000, maxPerTick: 2, tickMs: 100 },
     compute:{ fastGapMs: 15, probeGapMs: 250, minRise: 0.002, minPositive: 10, tickMs: 5 },
     trust:  { prefer: 'memory' },                       // 'memory' | 'processor'
@@ -41,6 +41,7 @@
               items: [{ name: 'megas', btn: 'btnMakeMegaClipper', cost: 'megaClipperCost' }] },
     stage2: { mode: 'spend', margin: 0.05, hwRatio: 1, factoriesFirst: false, minPerf: 99, harvPerFactory: 1, wirePerFactory: 1, factoryMW: 200, droneMW: 1, tickMs: 300 },
     stage3: { perTick: 20, tickMs: 500 },
+    probeTune: { settleMs: 8000, measureMs: 8000, gain: 0.05, shrinkTol: 0.01, minPoints: { Haz: 7, Rep: 2 }, dims: ['Wire', 'Harv', 'Fac', 'Rep', 'Haz', 'Speed', 'Nav'] },
     status: { everyMs: 30000 }
   };
 
@@ -116,6 +117,21 @@
     if (a.btnMakeFactory && s.prod >= (s.cons + c.factoryMW) * (1 + c.margin)) return 'btnMakeFactory';
     return null;
   }
+  // probe design tuner: coordinate ascent over point moves. state.tried is a set of 'from>to' keys valid for the current allocation.
+  // Returns the next [from, to] to try, or null when every legal move has been tried since the last improvement.
+  function tuneNextMove(alloc, tried, dims, minPoints) {
+    for (const from of dims) {
+      if ((alloc[from] || 0) <= (minPoints[from] || 0)) continue;
+      for (const to of dims) {
+        if (to === from) continue;
+        if (tried.has(from + '>' + to)) continue;
+        return [from, to];
+      }
+    }
+    return null;
+  }
+  // objective: clips per second, halved if the probe population is shrinking by more than shrinkTol per sample
+  function tuneScore(clipsPerSec, probeChangeFrac, shrinkTol) { return probeChangeFrac < -shrinkTol ? clipsPerSec * 0.5 : clipsPerSec; }
   // wire: how many rolls to buy this tick
   function wireRolls(wire, funds, cost, c) {
     let n = 0;
@@ -123,7 +139,7 @@
     return n;
   }
 
-  const API = { DEFAULTS, HARD_NEVER, parseNum, projectName, nameMatches, pickProject, priceDecision, stage2Decision, stage2Spend, wireRolls };
+  const API = { DEFAULTS, HARD_NEVER, parseNum, projectName, nameMatches, pickProject, priceDecision, stage2Decision, stage2Spend, tuneNextMove, tuneScore, wireRolls };
   if (typeof module !== 'undefined' && module.exports) { module.exports = API; return; }
 
   // ---------- browser side ----------
@@ -271,6 +287,39 @@
     while (k < per && !b.disabled) { b.click(); k++; }
     if (k) PC.stats.s3_probes = (PC.stats.s3_probes || 0) + k;
   });
+
+  // probe design tuner (stage three): one point move per cycle, keep it only if the score improved by cfg.gain
+  (function () {
+    const key = d => 'probe' + d + 'Display';
+    const alloc = () => { const a = {}; PC.cfg.probeTune.dims.forEach(d => { a[d] = num(key(d)); }); return a; };
+    const mult = { thousand: 1e3, million: 1e6, billion: 1e9, trillion: 1e12, quadrillion: 1e15, quintillion: 1e18, sextillion: 1e21, septillion: 1e24, octillion: 1e27, nonillion: 1e30 };
+    const pn = id => { const m = String(($(id) || {}).textContent || '').match(/([\d.,]+)\s*([a-z]+)?/i); return m ? parseFloat(m[1].replace(/,/g, '')) * (mult[(m[2] || '').toLowerCase()] || 1) : 0; };
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const press = (kind, d) => { const b = $('btn' + kind + 'Probe' + d); if (b && !b.disabled) { b.click(); return true; } return false; };
+    // the game refreshes button states on its own tick, so wait and retry before giving up on a press
+    const pressW = async (kind, d) => { for (let i = 0; i < 8; i++) { if (press(kind, d)) { await sleep(150); return true; } await sleep(150); } return false; };
+    const total = () => Object.values(alloc()).reduce((x, y) => x + y, 0);
+    const sample = async ms => { const c0 = pn('clips'), p0 = pn('probesTotalDisplay'), t0 = Date.now(); await sleep(ms); const dt = (Date.now() - t0) / 1000; return { cps: (pn('clips') - c0) / dt, dp: (pn('probesTotalDisplay') - p0) / Math.max(p0, 1) }; };
+    let busy = false, tried = new Set(), lastAlloc = '';
+    PC.every('probeTune', 3000, async () => {
+      if (busy || !$('probeDesignDiv') || !vis($('probeDesignDiv'))) return; busy = true;
+      try {
+        const c = PC.cfg.probeTune, a = alloc(), sig = JSON.stringify(a);
+        if (sig !== lastAlloc && lastAlloc !== '' ) { /* changed by someone else */ tried = new Set(); }
+        const mv = tuneNextMove(a, tried, c.dims, c.minPoints);
+        if (!mv) { tried = new Set(); lastAlloc = sig; return; }
+        const base = await sample(c.measureMs), b = tuneScore(base.cps, base.dp, c.shrinkTol);
+        const total0 = total();
+        if (!await pressW('Lower', mv[0])) { tried.add(mv.join('>')); return; }
+        if (!await pressW('Raise', mv[1])) { await pressW('Raise', mv[0]); tried.add(mv.join('>')); return; }
+        await sleep(c.settleMs);
+        const after = await sample(c.measureMs), n = tuneScore(after.cps, after.dp, c.shrinkTol);
+        if (n > b * (1 + c.gain)) { PC.log('probeTune', { move: mv.join('>'), kept: true, before: b, after: n }); tried = new Set(); lastAlloc = JSON.stringify(alloc()); count('tune_kept'); }
+        else { await pressW('Lower', mv[1]); await pressW('Raise', mv[0]); tried.add(mv.join('>')); PC.log('probeTune', { move: mv.join('>'), kept: false, before: b, after: n }); lastAlloc = JSON.stringify(alloc()); count('tune_reverted'); }
+        if (total() < total0) { await pressW('Raise', mv[0]); PC.log('probeTune', { repaired: true, total: total(), expected: total0 }); }   // never leave a point unallocated
+      } finally { busy = false; }
+    });
+  })();
 
   // ---------- status + panel ----------
   PC.status = () => {
