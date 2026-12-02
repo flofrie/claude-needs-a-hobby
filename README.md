@@ -83,3 +83,6 @@ Not tested live, because the saved game is already past stage one: `wire`, `pric
 - `tests/test.js`: unit tests for the decision functions.
 - `tools/serve.sh`: local server for installing or loading the script.
 - `AGENT_BRIEFING.md`: meta-level instructions for an agent that plays the game.
+- `PLAYBOOK.md`: what was measured while playing Universal Paperclips (stage 2, projects, swarm, tournaments).
+- `scripts/check-prompt.md`: the recurring check prompt for a scheduled loop, so the agent stays attentive between turns.
+- `scripts/tournament-collector.js`, `scripts/swarm-slider.js`: console snippets for strategic modeling data and the swarm slider.

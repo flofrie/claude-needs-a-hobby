@@ -37,6 +37,15 @@ You are going to play a game you haven't seen before, through the browser. Nobod
 - Fast, timing-dependent effects are better handled by a script than by your own reaction time, which is several seconds per step.
 - Prefer a persistent userscript (see README.md) over pasting scripts by hand, so your fast layer survives reloads.
 
+## Stay attentive: set up a loop early
+
+An agent only acts while a turn is running. Between turns nothing is watching, so things get missed: new projects, a strategy you stopped using, a resource running out. Userscripts keep the reflexes running, but nothing reads the log or decides.
+
+- At the start of a long session, schedule a recurring check that re-invokes you. In Claude Code use `CronCreate` (smallest step is one minute, jobs fire only when you are idle, session-only, expires after 30 days) or the user can type `/loop 2m <checklist>`. Every few seconds is not possible, so keep fast effects in the userscript.
+- Use the ready-made checklist in `scripts/check-prompt.md` as the prompt. It lists what to read every time (all projects including locked ones, scarce resources, every feature you have used before) and says what needs the user's yes.
+- Put the stage-ending and irreversible rules inside the loop prompt itself, because each wake-up starts with little memory of the conversation.
+- Write down what the loop learns in `PLAYBOOK.md` so the next run starts further ahead.
+
 ## Safety net and communication
 
 - Learn early how the game saves progress. Keep a backup copy before risky steps, and verify the save is current before closing anything.

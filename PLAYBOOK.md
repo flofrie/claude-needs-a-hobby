@@ -6,6 +6,7 @@ Facts below were measured in play, not assumed. Numbers are from one run; treat 
 - Tampermonkey userscript `paperclips.user.js` for reflexes (see README). If the installed copy is old, stop its timers
   (`__pcbot.stopAll()`), remove `#pcbot-panel`, delete `window.__pcbot`, and load the current file from `tools/serve.sh`.
 - Check the game is alive after every script change: two readings a few seconds apart.
+- Schedule the recurring check from `scripts/check-prompt.md` early (see AGENT_BRIEFING.md, "Stay attentive"); without it the agent idles between prompts.
 
 ## Stage 2 (after Release the HypnoDrones)
 - Unused clips are the currency. Output was limited by wire and harvest supply long before factories mattered.
