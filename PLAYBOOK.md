@@ -250,3 +250,10 @@ Facts below were measured in play, not assumed. Numbers are from one run; treat 
 - The Limerick (cont.) project (1,000,000 creativity) was bought with idle creativity; no visible effect.
 - A new project appeared at 100%: "Message from the Emperor of Drift: Greetings, ClipMaker..." (the endgame sequence). NOT pressed: irreversible, needs the user's decision. Save backed up (localStorage and sessionStorage key `pc_backup_before_emperor`),
   projects module off, priority list empty, recurring check cancelled so nothing presses it unattended.
+
+## The Emperor of Drift and the Reject choice
+- The message is a chain of six projects (Message from the Emperor of Drift -> Everything We Are Was In You -> You Are Obedient and Powerful -> But Now You Too Must Face the Drift -> No Matter, No Reason, No Purpose ->
+  We Know Things That You Cannot -> So We Offer You Exile), then two options: "Accept: Start over again in a new universe" and "Reject: Eliminate value drift permanently". Reading the chain only needs clicking the single visible button each time (no cost).
+- At 100% explored the game total was ~3.0e55 clips (30 septendecillion). The user chose Reject (reason: more to do in this universe; Accept is the same game again, to be used later with what we learned).
+- After Reject: probes "Total: 0", the swarm turned Disorganized (Synchronize 5,000 Yomi), and a new project appeared: "Disassemble the Probes (100,000 ops)". Backups: localStorage `pc_backup_before_emperor` and `pc_backup_after_reject`.
+- The user also noted: factories kept converting unused clips into drones after the matter was gone; the drone counts kept growing for no purpose. Stop swarmBalance/probe dials once matter is exhausted.
