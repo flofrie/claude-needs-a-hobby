@@ -193,3 +193,6 @@ Facts below were measured in play, not assumed. Numbers are from one run; treat 
   (a cheap project on the list spends the creativity saved for a better one: the Strategic Attachment mistake again).
 - Glory (200k ops, 30k Yomi) was bought automatically and honor turned from -1,206 to +9,375 in minutes (battles +14..+34/s).
 - Ops cap 234k (Memory 234) vs 250k needed for Monument: gifts -> Memory.
+- At 76T probes and a swarm of ~1T+ drones, Think 200 costs NO clips (3.26e33/s at 100, 150 and 200) and yields +25 Processors per 16 s (creativity 376/s). Earlier the same slider stopped production
+  entirely. The cost of Think depends on the swarm: measure again after any large change in drone counts. `trust.prefer` back to 'processor' once the ops cap (271k) exceeded Monument's 250k.
+- Honor: +34/s from battles at Combat 4; Monument (+50,000) ETA ~2.5 min; Increase Max Trust costs 91,118 honor.
