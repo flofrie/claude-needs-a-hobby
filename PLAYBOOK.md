@@ -188,3 +188,8 @@ Facts below were measured in play, not assumed. Numbers are from one run; treat 
 - At Nav 1 clips did not drop (3.27e33 -> 3.26e33), so a Navigation point was free at that moment.
 - Probe totals (user observation): active 40.0T vs 29.3T ever lost to drift; lost to hazards 153T, combat 100T; drifters killed 28.6T.
 - Order of operations: 1) Combat up to win battles, 2) gifts -> Memory until ops cap >= 250k, 3) Threnody (cheap), Monument, Glory, 4) Increase Max Trust with honor, 5) spend new trust points.
+- Honor projects repeat with new names and prices: "Threnody for the Heroes of Durenstein 1" (50k creativity, 20k Yomi) became "... of Acre 1" (60k, 24k). Exact-name priority entries stop matching;
+  use {re: '^Threnody for the Heroes of'}. Monument gives 2.4x more honor per creativity (+50,000 for 125,000), so list only Monument until bought, then the Threnody series
+  (a cheap project on the list spends the creativity saved for a better one: the Strategic Attachment mistake again).
+- Glory (200k ops, 30k Yomi) was bought automatically and honor turned from -1,206 to +9,375 in minutes (battles +14..+34/s).
+- Ops cap 234k (Memory 234) vs 250k needed for Monument: gifts -> Memory.
