@@ -140,3 +140,5 @@ Facts below were measured in play, not assumed. Numbers are from one run; treat 
 - Procedure: one point from the dial whose drones are already plentiful, 250 ms between lower and raise, measure 14 s, keep or revert. Never leave all three at 0 and never leave Wire at 0 for long.
 - Probes 4.3 billion, drifters 132M (3%), Combat 3, Speed 3, Nav 2, Rep 8, Haz 3 was stable; available matter grew (2.8e32 g).
 - Later check (probes 23B, drifters 0.8%): acquired matter at 0 with wire drones 501M vs harvesters 107M = harvest-limited. Combat 3 -> 2 for Harvester: clips 1.21e31 -> 2.62e31/s, but probe growth fell from +158M/s to +43M/s. Watch that trade.
+- The `stage3` probe launcher is pointless once Replication runs: 40 launches/s against +43M..+257M probes/s of replication. Turned off (clips unaffected). Keep it only to re-seed a collapsed population.
+- Drifter watch: at Combat 2 kills (119M/s) were below new drifters (133M/s) when probes were 37B (drifters rising to 2.3% and climbing). Combat 3 flipped it (drifters -5.9M/s, probes +257M/s, clips 4.4e31/s). Check kills vs new drifters whenever probes grow 10x; the Combat requirement scales with the population.
