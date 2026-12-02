@@ -177,3 +177,14 @@ Facts below were measured in play, not assumed. Numbers are from one run; treat 
   (`balanceMove`, band 0.7-1.0 on harvesters/wire, auto-Synchronize), unit tested.
 - Quote from the user, repeated: "keep harvester drones, wire drones, and power production in some sort of continuous balance". It held in stage 3 too.
 - Projects as the progress steps: Name the battles (225,000 creativity) was ~1.5 minutes away at this point; Yomi 660k is ample for extra Probe Trust.
+
+## Name the battles, honor, and what comes next (stage 3)
+- Name the battles (225,000 creativity) did NOT directly raise max trust. It made battles named ("Bautzen 1 DEFEAT -86 honor") and introduced **honor** as a currency.
+  Increase Max Trust (`btnIncreaseMaxTrust`) costs honor (91,118 at the time). Honor is gained by victories (+200..210) and lost by defeats (-72..-200).
+- New honor projects: Threnody for the Heroes of Durenstein 1 (50,000 creativity, 20,000 Yomi: +10,000 honor), Monument to the Driftwar Fallen (250,000 ops, 125,000 creativity,
+  50 nonillion clips: +50,000 honor), Glory (200,000 ops, 30,000 Yomi: bonus honor per consecutive victory). Ops costs exceed the cap (186k): gifts now go to Memory (`trust.prefer` 'memory').
+- Battles come every ~5 s. Combat 1-2: nearly all defeats (honor -16/s). Combat 3: mixed. Combat 4 (Speed 4, Nav 1, Rep 7, Haz 3, Harv 1): 3 victories in 14 s, honor rising.
+  Honor from battles alone would take hours (~+14/s); the projects are the fast route.
+- At Nav 1 clips did not drop (3.27e33 -> 3.26e33), so a Navigation point was free at that moment.
+- Probe totals (user observation): active 40.0T vs 29.3T ever lost to drift; lost to hazards 153T, combat 100T; drifters killed 28.6T.
+- Order of operations: 1) Combat up to win battles, 2) gifts -> Memory until ops cap >= 250k, 3) Threnody (cheap), Monument, Glory, 4) Increase Max Trust with honor, 5) spend new trust points.
