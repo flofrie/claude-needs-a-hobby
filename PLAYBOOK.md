@@ -257,3 +257,12 @@ Facts below were measured in play, not assumed. Numbers are from one run; treat 
 - At 100% explored the game total was ~3.0e55 clips (30 septendecillion). The user chose Reject (reason: more to do in this universe; Accept is the same game again, to be used later with what we learned).
 - After Reject: probes "Total: 0", the swarm turned Disorganized (Synchronize 5,000 Yomi), and a new project appeared: "Disassemble the Probes (100,000 ops)". Backups: localStorage `pc_backup_before_emperor` and `pc_backup_after_reject`.
 - The user also noted: factories kept converting unused clips into drones after the matter was gone; the drone counts kept growing for no purpose. Stop swarmBalance/probe dials once matter is exhausted.
+
+## The ending (after Reject)
+- Sequence of projects after Reject, each only visible after the previous: Disassemble the Probes (100,000 ops), the Swarm (100,000), the Factories (100,000), the Strategy Engine (100,000), Quantum Computing (100,000),
+  Processors (100,000), Memory (171,000: exactly the operations left once they stop regenerating, so the game leaves no spare). Operations were 271,000 when it started; keep the cap full until the Processors step.
+- After Memory: no operations, no creativity, no projects; only "Make Paperclip" and "Wire: 100 inches". 100 clicks brought the total from 3.0e55 - 100 to exactly 30,000,000,000,000,000,000,000,000,000,000,000,000,000,000,000,000,000,000
+  (30 septendecillion). The button then disabled. Nothing else on screen. Message log: Dismantling factories / strategy engine / photonic chips / processors / memory.
+- The "Entertain the Swarm" (20,000 creativity) and "Synchronize the Swarm" (5,000 Yomi) buttons are harmless and changed nothing at the end. Backups taken before each step (`pc_backup_before_*` in localStorage).
+- The user chose Reject over Accept (new universe) because there was more to do in this universe and a restart can wait for a later run that uses what we learned.
+- Total run: stage 1 (price/demand, wire, trust, projects, investments, quantum compute), stage 2 (HypnoDrones, factories/drones/farms), stage 3 (probes, drifters, honor, Max Trust), the 100% exploration, the Emperor of Drift, and the dismantling.
