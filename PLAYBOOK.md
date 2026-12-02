@@ -103,3 +103,12 @@ Facts below were measured in play, not assumed. Numbers are from one run; treat 
   with nothing coming in. Fixed by Speed 3 + Nav 2: discovery 1.67e29 g/s.
 - The tuner maximises short-term clips/s and cannot see a stock running down. It needs minimum points on dials that feed a stock (probeTune.minPoints: Speed 3, Nav 2).
   General rule: re-check every stock (available matter, acquired matter, wire) after any change, not just the output rate.
+
+## Drifters, Combat and probe growth (the user's point: kill drifters)
+- At 3 points Combat the Drifters Killed counter stayed at 0 on the display while Combat was 0; with Combat 3 it jumped to millions, at Combat 5 about 125,000 killed/s.
+  Drifters are created at about 0.364% of the probe population per second, so kills must exceed that. When drifters (80M) outnumbered probes (35M) and Combat was low,
+  probes fell from 262M to 19M in under a minute. Combat 5 plus Replication 8 turned both trends: probes +50,000/s, drifters -50,000/s, clips 9.1e27/s.
+- Factory and Harvester dials can sit at 0 once millions of those drones exist (Factories 4.5M, Harvesters 5.9M); their points are better used on Combat/Replication/Wire.
+- Wire is again the bottleneck: with the Wire dial at 0 the wire-drone count froze at 898k while harvesters grew; wire per second stayed flat. Wire 3 tripled it in 8 s, clips x8.
+- The probeTune module hill-climbs clips/s and is blind to stock depletion, drifter dynamics and growth of unbuilt drones. It caused 3 incidents. Keep it off, or give it floors for Speed, Nav, Wire, Combat.
+- Every check needs: available matter, acquired matter, wire, and the drone counts, as well as the rates.

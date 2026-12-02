@@ -20,3 +20,8 @@ Report only what changed or needs the user, in 3 lines or fewer.
 
 Limits: smallest interval is one minute, jobs run only while the session is idle and can start up to half a period late,
 jobs live only in the session and expire after 30 days. Cancel with `CronDelete`.
+
+
+## Stage 3 variant
+Check each time: available matter and acquired matter with their per-second change (discovery needs Speed AND Navigation above 0), wire drone count against harvesters and factories,
+probes against Drifters and Drifters Killed, and that Probe Trust is fully allocated. Do not leave the hill-climbing tuner on unattended.
