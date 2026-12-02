@@ -196,3 +196,13 @@ Facts below were measured in play, not assumed. Numbers are from one run; treat 
 - At 76T probes and a swarm of ~1T+ drones, Think 200 costs NO clips (3.26e33/s at 100, 150 and 200) and yields +25 Processors per 16 s (creativity 376/s). Earlier the same slider stopped production
   entirely. The cost of Think depends on the swarm: measure again after any large change in drone counts. `trust.prefer` back to 'processor' once the ops cap (271k) exceeded Monument's 250k.
 - Honor: +34/s from battles at Combat 4; Monument (+50,000) ETA ~2.5 min; Increase Max Trust costs 91,118 honor.
+
+## Correction (user was right): Think is not free; the clip rate was factory-capped
+- At slider 200 the drones stop harvesting and making wire; factories keep running on a stockpile of wire (15.7 undecillion inches, ~75 min) and available matter piles up unharvested.
+  Clips looked constant at 3.26e33/s at sliders 0..200 because they were capped by the FACTORY COUNT (18.0M), not by drones or wire. The earlier "Think 200 is free" note is wrong.
+- Why Think once stopped clips instantly: the wire stock was 0 then (nothing to burn).
+- Factory dial: one point (Fac 1, from Nav) turned the entire 1.5e37 g available matter into factories (18M -> 732B in ~20 s). That also ate the stockpile and the available matter, and
+  I had zeroed Nav at the same time, so discovery was 0 and clips fell to 0 until Nav went back to 1. After that: clips 1.18e35/s (36x the old cap), now limited by discovery.
+- Lessons: (1) a flat output across a parameter sweep can mean a hidden cap; find what the output is capped by (here the factory count). (2) Never combine two risky changes
+  (Nav 0 + Fac 1) in one step. (3) The Factory dial converts matter, so use it deliberately and watch the stocks.
+- Slider policy: 0, with deliberate short Think bursts only for Processors and only with wire in stock. Allocation now: Speed 4, Nav 1, Rep 7, Haz 3, Wire 1 (swing point), Combat 4.
