@@ -16,7 +16,7 @@ One line per round, newest at the top:
 Which numbers are the score, which are stocks (things that are made and used), which are prices or rates. Which are muted in the helper, and why.
 
 ## Priority order for shared resources
-For each resource several uses draw on: the order, and what each use must leave for those above it (the `keep` of its trigger).
+For each resource several uses draw on: the order, and what each use must leave for those above it (the `keep` of its trigger). What you are saving for, and the target (`saveFor`).
 
 ## What I know
 One line per fact, with how I know it (measured, read in the game's source, seen on screen) and the number.

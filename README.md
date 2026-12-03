@@ -42,23 +42,25 @@ It only reads the page and presses on-screen controls; it never calls the game's
 | Call | What it does |
 |---|---|
 | `beat(note)` | heartbeat; the panel shows its age |
-| `report()` | new, gone and changed elements since the last report, new alerts (each reported once while it lasts), triggers that ended or end soon, errors |
+| `report()` | new, gone and changed elements since the last report (the first call lists the whole screen), controls available for the first time, new alerts (each reported once while it lasts), targets saved up to, triggers that ended or end soon, errors, local time |
 | `inventory()`, `snapshot()` | every visible control and number with its trend; a compact text version for the reviewer |
 | `val(key)`, `text(key)` | the live value (or raw text) of a number on screen, for use inside triggers |
-| `seriesOf(key)`, `rate(key, sec)` | a number's recent history and its change per second |
+| `seriesOf(key)`, `rate(key, sec)` | a number's recent history; its change per second since the last drop (a spend) |
 | `mute(keyOrLabel, minutes)`, `unmute(...)` | silence alerts about a number or control that are understood (the score rising, a control used only now and then) |
-| `trigger(name, {when, act, everyMs, maxPerMin, maxTotal, minutes, owner, pool, keep})` | a bounded, logged reflex (default lifetime 2 hours); one trigger per `owner`; triggers spending a shared `pool` act only while it stays above their `keep` |
-| `untrigger(name)`, `triggers()` | stop one; list them |
+| `saveFor(key, target)`, `saving()` | saving a number on purpose: no rising alert until the target, then a `saved` event |
+| `trigger(name, {when, act, everyMs, maxPerMin, maxTotal, minutes, owner, pool, keep, dryFirst})` | a bounded, logged reflex (default lifetime 2 hours; the first firing only logs); `owner` is a name or the list of controls it presses, and owner lists may not overlap; triggers spending a shared `pool` act only while it stays above their `keep` |
+| `once(target, spec)` | press a control once, as soon as it is enabled |
+| `untrigger(name)`, `triggers()`, `triggerLog(name)` | stop one; list them with their end time; a trigger's last 30 actions |
 | `click(target)` | press one control by `#id` or label; refuses the never-list; honours dry run |
 | `gate(label, {times})` | an irreversible step: backup, exactly one enabled match, one press, logged |
 | `set('never', [...])`, `set('dryRun', true)` | labels nothing automatic may press; log instead of press |
 | `backup(label)`, `backups()`, `stopAll()`, `logBuf` | save copy, list, stop the helper's own timers, the log |
 
-Alerts: `rising` (a number rose in most steps for 2 minutes: a pile, or an idle resource), `emptying` (a number falls steadily and reaches 0 within a minute), `idle-control` (a control has been available for 2 minutes and nobody pressed it). Muted numbers and controls raise none. Thresholds are in `DEFAULTS` at the top of the file.
+Alerts: `rising` (a number rose in most steps for 2 minutes: a pile, or an idle resource), `emptying` (a number falls steadily and reaches 0 within a minute), `idle-control` (a control has been available for 2 minutes and nobody pressed it). Muted numbers, numbers being saved below their target, and controls and pools owned by a running trigger raise none. Thresholds are in `DEFAULTS` at the top of the file.
 
 ## Tests
 
-`node tests/test.js` runs the unit tests of the helper's pure functions (number parsing, label matching, the never-list, the screen diff, trends, alerts with muting and steady declines, the pool budget). The browser side was checked on the live game page (report, inventory, snapshot, heartbeat, the never-list, trigger limits and ownership, the gate's dry run), and version 1.0 was used in a 12-minute trial by a fresh agent with no knowledge of the game; version 1.1 answers its findings: noisy alerts, triggers that ended silently, several triggers draining one resource, a missing live-value reader, and a per-round routine too heavy when many elements appear at once.
+`node tests/test.js` runs the unit tests of the helper's pure functions (number parsing, label matching, the never-list, the screen diff, trends, alerts with muting and steady declines, the pool budget). The browser side was checked on the live game page (report, inventory, snapshot, heartbeat, the never-list, trigger limits and ownership, the gate's dry run), and the rules were tried in two short runs by fresh agents with no knowledge of the game: version 1.0 with Sonnet (12 minutes, 19,900 clips) and version 1.1 with Fable (15 minutes, 34,200 clips, with a model of how the game's numbers relate, measured and checked against predictions). Version 1.1 answered the first trial (noisy alerts, triggers that ended silently, several triggers draining one resource, a missing live-value reader, a routine too heavy for bursts of new elements); version 1.2 answers the second (a conflict between "buy multipliers at once" and "payback first", alerts unaware of triggers and saving, enabled/disabled flicker, rates averaged across spends, no one-shot helper, an empty first report, UTC times, sparse trigger logs, a dry run nobody did, the reviewer too late, and reading the game's source blocked in the page).
 
 ## Files
 

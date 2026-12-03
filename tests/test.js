@@ -87,4 +87,30 @@ t('1.1: budgetOk lets a trigger spend from a shared pool only above what it must
   assert.strictEqual(h.budgetOk(5, undefined), true);
 });
 
+t('1.2: no idle/emptying alerts for what a live trigger owns; no rising alert while saving up to a target', () => {
+  const now = 130000, c = h.DEFAULTS;
+  const fall = Array.from({ length: 21 }, (_, i) => ({ t: 110000 + i * 1000, v: 400 - i * 10 }));
+  const rise = Array.from({ length: 131 }, (_, i) => ({ t: i * 1000, v: 1000 + i * 10 }));
+  const s = { series: { '#stock': fall, '#money': rise }, labels: { 'button:Raise': 'Raise' }, enabledSince: { 'button:Raise': 0 }, lastClicked: {},
+              owned: ['#stock', 'Raise'], saving: { '#money': 5000 } };
+  assert.deepStrictEqual(h.alerts(s, c, now), []);                        // owned stock, owned control, saving below target
+  s.saving['#money'] = 2000;                                                // target already passed: the pile is real again
+  assert.ok(h.alerts(s, c, now).some(a => a.type === 'rising' && a.key === '#money'));
+});
+
+t('1.2: rateSinceDrop measures the saving phase, not the average across a spend', () => {
+  const ser = [];
+  for (let i = 0; i <= 30; i++) ser.push({ t: i * 1000, v: i < 10 ? 500 + 20 * i : (i === 10 ? 100 : 100 + 20 * (i - 10)) }); // spend at 10 s, then +20/s
+  assert.strictEqual(h.rateSinceDrop(ser, 60, 30000), 20);
+  assert.ok(Math.abs(h.trend(ser, 60, 30000).rate - (500 - 500) / 30) < 1);   // the plain average hides the rate
+  const down = Array.from({ length: 11 }, (_, i) => ({ t: i * 1000, v: 100 - 5 * i }));
+  assert.strictEqual(h.rateSinceDrop(down, 60, 10000), -5);                     // steady decline: falls back to the trend
+});
+
+t('1.2: owner lists overlap when they share a control', () => {
+  assert.strictEqual(h.ownersOverlap(['#lower', '#raise'], '#raise'), true);
+  assert.strictEqual(h.ownersOverlap('price', ['#lower']), false);
+  assert.strictEqual(h.ownersOverlap(undefined, '#x'), false);
+});
+
 console.log('\n' + n + ' tests passed');
