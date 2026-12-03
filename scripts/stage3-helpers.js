@@ -1,4 +1,5 @@
-// Console helpers for stage 3 (probes). Paste into the page (javascript_exec) or load as a script. Everything here only reads the screen and presses on-screen buttons.
+// Console helpers for stages 2 and 3 (swarm slider, probes, honor). Paste into the page (javascript_exec) or load as a script.
+// Everything here only reads the screen and presses on-screen buttons. Controllers are registered intervals: __s3.stopAll() ends them.
 // Keep tool calls under ~30 s: long measurements belong in a background async function that stores results on `window`.
 (() => {
   const g = id => { const e = document.getElementById(id); return e ? e.textContent.trim().replace(/\s+/g, ' ') : null; };
@@ -100,6 +101,68 @@
     return { next, state: s };
   };
 
-  window.__s3 = { g, num, press, alloc, dials, movePoint, applyAllocation, snap, measure, sample, stocks, thinkTest, winRate, honorStep, honorToMaxTrust, sleep };
-  return 'window.__s3 ready: alloc, dials, movePoint(from,to), applyAllocation(target), sample(ms), stocks(), thinkTest(target), winRate(ms), honorStep(), honorToMaxTrust(max)';
+  // ---------- controllers from run 2 (each is a registered interval with a log; stop them all with __s3.stopAll()) ----------
+  const timers = {}; const logs = {};
+  const start = (name, ms, fn, maxMin) => { stop(name); logs[name] = []; const t0 = Date.now(); let busy = false;
+    timers[name] = setInterval(async () => { if (busy) return; if (Date.now() - t0 > (maxMin || 60) * 60000) { stop(name); logs[name].push('timeout'); return; }
+      busy = true; try { await fn(logs[name]); } catch (e) { logs[name].push('err ' + e.message); } busy = false; if (logs[name].length > 60) logs[name].splice(0, 20); }, ms);
+    return name + ' started'; };
+  const stop = name => { if (timers[name]) { clearInterval(timers[name]); delete timers[name]; } return name + ' stopped'; };
+  const stopAll = () => Object.keys(timers).map(stop);
+  const slider = v => { const sl = document.getElementById('slider'); if (!sl) return null; if (v != null && String(sl.value) !== String(v)) {
+    sl.value = v; sl.dispatchEvent(new Event('input', { bubbles: true })); sl.dispatchEvent(new Event('change', { bubbles: true })); } return +sl.value; };
+  const text = () => document.body.innerText.replace(/\s+/g, ' ');
+  const field = (re) => { const m = text().match(re); return m ? num(m[1]) : 0; };
+
+  // Stage 2 swarm slider: memory per second grows with slider^2 (gift size and gift rate are both proportional to it), drone output is
+  // multiplied by (200 - slider)/100. So: when drones have slack (wire piles up) think as much as the slack allows (this controller);
+  // when drones are the limit, a short burst at 200 is the cheapest memory per point lost (thinkUntil).
+  // Keeps the wire stock between lowSec and highSec seconds of clip output.
+  const sliderByWire = (lowSec = 3, highSec = 20) => { let last = null; return start('sliderByWire', 3000, log => {
+    const w = field(/Wire: (\S+ ?[a-z]*) inches/), cps = field(/Clips per Second: (\S+ ?[a-z]*)/), s0 = slider(); let s = s0;
+    if (w < lowSec * cps || (last !== null && w < last && w < 10 * cps)) s = Math.max(0, s - 20); else if (w > highSec * cps && (last === null || w >= last)) s = Math.min(200, s + 10);
+    if (s !== s0) { slider(s); log.push(new Date().toISOString().slice(11, 19) + ' slider ' + s); } last = w; }, 30); };
+
+  // Think at 200 until memory reaches `target` (each gift: round(log10(drones) x 2) points; the trust module puts them into memory while
+  // memory < trust.memTarget, so raise that first), then back to `after`. Bounded by maxMin.
+  const thinkUntil = (target, after = 0, maxMin = 5) => start('thinkUntil', 1000, log => {
+    if (num(g('memory')) >= target) { slider(after); log.push('memory ' + g('memory') + ', slider ' + after); stop('thinkUntil'); return; }
+    if (slider() !== 200) slider(200); }, maxMin);
+
+  // Stage 3 clip guard: replication costs 1e17 clips per new probe and demand doubles every ~15-30 s. The slider follows the clip stock
+  // in seconds of consumption: below 60 s full Work, below 120 s less Think, above 300 s more Think. If Work alone cannot keep up,
+  // the probes need Factory/Harvester/Wire points (one each; they build in proportion to the population).
+  const clipGuard = () => { let last = null; return start('clipGuard', 4000, log => {
+    const u = field(/Unused Clips: (\S+ ?[a-z]*)/), now = Date.now();
+    if (last) { const drain = (last.u - u) / ((now - last.t) / 1000), secs = drain > 0 ? u / drain : 1e9, s0 = slider(); let s = s0;
+      if (secs < 60) s = 0; else if (secs < 120) s = Math.max(0, s - 40); else if (secs > 300) s = Math.min(200, s + 20);
+      if (s !== s0) { slider(s); log.push(new Date().toISOString().slice(11, 19) + ' slider ' + s + ' stock ' + Math.round(secs) + ' s'); }
+      if (secs < 60 && s0 === 0) log.push('WARNING: clips short at full Work: add Factory/Harvester/Wire points'); }
+    last = { u, t: now }; }, 120); };
+
+  // Where the probe growth goes, per second as a share of the population: births, hazards, drift, combat (over `ms`, max 25 s)
+  const breakdown = async (ms = 15000) => {
+    const rd = () => { const t = text(), b = re => num((t.match(re) || [])[1] || '0');
+      return { t: Date.now(), p: b(/Total: (\S+ ?[a-z]*) /), desc: b(/Descendents: (\S+ ?[a-z]*) /), lh: b(/Lost to hazards: \((\S+ ?[a-z]*) ?\)/),
+               ld: b(/Lost to value drift: \((\S+ ?[a-z]*) ?\)/), lc: b(/Lost in combat: \((\S+ ?[a-z]*) ?\)/), x: parseFloat((t.match(/(\S+)% of universe explored/) || [])[1] || '0') }; };
+    const a = rd(); await sleep(Math.min(ms, 25000)); const b = rd(), dt = (b.t - a.t) / 1000, pc = k => +(((b[k] - a[k]) / dt / b.p) * 100).toFixed(2);
+    const xg = a.x > 0 && b.x > a.x ? Math.log(b.x / a.x) / dt : null;
+    return { growthPct: +(Math.log(b.p / a.p) / dt * 100).toFixed(2), birthsPct: pc('desc'), hazardsPct: pc('lh'), driftPct: pc('ld'), combatPct: pc('lc'),
+             exploredGrowthPct: xg ? +(xg * 100).toFixed(2) : null, etaMin: xg ? +(Math.log(100 / b.x) / xg / 60).toFixed(1) : null, explored: b.x };
+  };
+
+  // Honor loop (stage 3): Increase Max Trust when honor covers it, then buy probe-trust points with Yomi (Strategic Attachment first:
+  // ten points cost ~580k Yomi) and put each new point into `into` (Replication). One step per second.
+  const honorLoop = (into = 'Rep') => start('honorLoop', 1000, log => {
+    const Y = num((((document.getElementById('strategyEngine') || {}).innerText || '').match(/Yomi: ([\d,]+)/) || [])[1] || g('yomiDisplay'));
+    const mt = document.getElementById('btnIncreaseMaxTrust');
+    if (mt && !mt.disabled && num(g('honorDisplay')) >= num(g('maxTrustCostDisplay'))) { mt.click(); log.push(new Date().toISOString().slice(11, 19) + ' MAX TRUST'); return; }
+    if (num(g('probeTrustDisplay')) > num(g('probeTrustUsedDisplay'))) { const r = document.getElementById('btnRaiseProbe' + into); if (r && !r.disabled) { r.click(); log.push('+' + into); } return; }
+    const b = document.getElementById('btnIncreaseProbeTrust'); if (b && !b.disabled && Y >= num(g('probeTrustCostDisplay'))) { b.click(); log.push('point ' + g('probeTrustDisplay')); }
+  }, 120);
+
+  window.__s3 = { g, num, press, alloc, dials, movePoint, applyAllocation, snap, measure, sample, stocks, thinkTest, winRate, honorStep, honorToMaxTrust, sleep,
+    sliderByWire, thinkUntil, clipGuard, breakdown, honorLoop, start, stop, stopAll, logs, timers };
+  return 'window.__s3 ready: alloc, dials, movePoint(from,to), applyAllocation(target), sample(ms), stocks(), thinkTest(target), winRate(ms), honorStep(), honorToMaxTrust(max), ' +
+    'sliderByWire(), thinkUntil(mem), clipGuard(), breakdown(ms), honorLoop(), stopAll(), logs';
 })();

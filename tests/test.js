@@ -42,12 +42,21 @@ t('HARD_NEVER blocks the irreversible steps even when they are on the priority l
 });
 
 t('priceDecision raises only when stock is gone and output sells; lowers when stock piles up', () => {
-  const c = h.DEFAULTS.price;
-  assert.strictEqual(h.priceDecision({ sold: 100, prod: 100, unsold: 1000 }, c), 'raise');
-  assert.strictEqual(h.priceDecision({ sold: 100, prod: 100, unsold: 90000 }, c), null);
-  assert.strictEqual(h.priceDecision({ sold: 80, prod: 100, unsold: 5e6 }, c), 'lower');
-  assert.strictEqual(h.priceDecision({ sold: 95, prod: 100, unsold: 5e6 }, c), null);
-  assert.strictEqual(h.priceDecision({ sold: 0, prod: 0, unsold: 0 }, c), null);
+  const abs = Object.assign({}, h.DEFAULTS.price, { lowSec: null, highSec: null });   // absolute thresholds (the old behaviour)
+  assert.strictEqual(h.priceDecision({ sold: 100, prod: 100, unsold: 1000 }, abs), 'raise');
+  assert.strictEqual(h.priceDecision({ sold: 100, prod: 100, unsold: 90000 }, abs), null);
+  assert.strictEqual(h.priceDecision({ sold: 80, prod: 100, unsold: 5e6 }, abs), 'lower');
+  assert.strictEqual(h.priceDecision({ sold: 95, prod: 100, unsold: 5e6 }, abs), null);
+  assert.strictEqual(h.priceDecision({ sold: 0, prod: 0, unsold: 0 }, abs), null);
+  const c = h.DEFAULTS.price;                                                         // default: seconds of production (2 s low, 30 s high)
+  assert.strictEqual(h.priceDecision({ sold: 1000, prod: 1000, unsold: 1500 }, c), 'raise');
+  assert.strictEqual(h.priceDecision({ sold: 1000, prod: 1000, unsold: 10000 }, c), null);
+  assert.strictEqual(h.priceDecision({ sold: 800, prod: 1000, unsold: 40000 }, c), 'lower');
+});
+
+t('priceSteps doubles while the direction repeats (demand jumps), capped', () => {
+  assert.deepStrictEqual([1, 2, 3, 4, 5, 9].map(k => h.priceSteps(k, 16)), [1, 2, 4, 8, 16, 16]);
+  assert.strictEqual(h.priceSteps(0, 16), 1);
 });
 
 t('stage2Decision: power first, then drones in ratio, then a factory', () => {
@@ -71,7 +80,7 @@ t('stage2Decision: power first, then drones in ratio, then a factory', () => {
 t('stage2Spend: power first, drones in step, biggest affordable batch, power must cover the batch', () => {
   const c = h.DEFAULTS.stage2;
   const none = {}, aff = (...ids) => ids.reduce((o, i) => (o[i] = true, o), {});
-  const s = o => Object.assign({ prod: 10000, cons: 5000, farms: 200, harvesters: 100, wireDrones: 100, afford: none }, o);
+  const s = o => Object.assign({ prod: 10000, cons: 5000, farms: 200, harvesters: 100, wireDrones: 100, factories: 60, afford: none }, o);
   assert.strictEqual(h.stage2Spend(s({ prod: 5000, cons: 5000, afford: aff('btnFarmx100', 'btnFarmx10') }), c), 'btnFarmx100'); // under margin: power
   assert.strictEqual(h.stage2Spend(s({ prod: 5000, cons: 5000, afford: aff('btnHarvesterx100') }), c), null);                  // no power, cannot afford farm: wait
   assert.strictEqual(h.stage2Spend(s({ harvesters: 90, afford: aff('btnHarvesterx1000', 'btnHarvesterx100', 'btnWireDronex100') }), c), 'btnHarvesterx1000'); // low side first, biggest
@@ -83,7 +92,7 @@ t('stage2Spend: power first, drones in step, biggest affordable batch, power mus
 
 t('stage2Spend with factoriesFirst buys factories, then power, never drones', () => {
   const c = Object.assign({}, h.DEFAULTS.stage2, { factoriesFirst: true });
-  const base = { prod: 10000, cons: 5000, farms: 200, harvesters: 100, wireDrones: 100 };
+  const base = { prod: 10000, cons: 5000, farms: 200, harvesters: 100, wireDrones: 100, factories: 5 };
   assert.strictEqual(h.stage2Spend(Object.assign({}, base, { afford: { btnMakeFactory: true, btnHarvesterx100: true } }), c), 'btnMakeFactory');
   assert.strictEqual(h.stage2Spend(Object.assign({}, base, { cons: 9900, afford: { btnMakeFactory: true, btnFarmx10: true } }), c), 'btnFarmx10');
   assert.strictEqual(h.stage2Spend(Object.assign({}, base, { afford: { btnHarvesterx100: true } }), c), null);
@@ -195,10 +204,11 @@ t('trust waypoints and gift allocation', () => {
   const plan = h.DEFAULTS.trust.plan;
   assert.strictEqual(h.trustAllocNext({ proc: 1, mem: 1, free: 1 }, plan), 'proc');
   assert.strictEqual(h.trustAllocNext({ proc: 5, mem: 1, free: 1 }, plan), 'mem');
-  assert.strictEqual(h.trustAllocNext({ proc: 5, mem: 10, free: 1 }, plan), 'mem');     // memory to 35 for the chips
-  assert.strictEqual(h.trustAllocNext({ proc: 5, mem: 35, free: 1 }, plan), 'proc');    // then toward 41/59
+  assert.strictEqual(h.trustAllocNext({ proc: 5, mem: 10, free: 1 }, plan), 'proc');    // run 2: processors early (creativity is late)
+  assert.strictEqual(h.trustAllocNext({ proc: 14, mem: 16, free: 1 }, plan), 'mem');    // then memory to 25
+  assert.strictEqual(h.trustAllocNext({ proc: 14, mem: 25, free: 1 }, plan), 'proc');   // then toward 41/59
   assert.strictEqual(h.trustAllocNext({ proc: 41, mem: 50, free: 1 }, plan), 'mem');
-  assert.strictEqual(h.trustAllocNext({ proc: 5, mem: 35, free: 0 }, plan), null);
+  assert.strictEqual(h.trustAllocNext({ proc: 14, mem: 25, free: 0 }, plan), null);
   assert.strictEqual(h.giftChoice({ mem: 80, proc: 41 }, { memTarget: 125 }), 'mem');
   assert.strictEqual(h.giftChoice({ mem: 125, proc: 41 }, { memTarget: 125 }), 'proc');
   assert.strictEqual(h.investUpgradeDecision({ cost: 658, yomi: 1000 }, h.DEFAULTS.investUp), true);
@@ -227,6 +237,58 @@ t('never-buy list covers Quantum Temporal Reversion; gate labels match exactly',
   assert.strictEqual(h.gateMatch('HypnoDrones (70,000 ops)', 'Release the HypnoDrones'), false);
   assert.strictEqual(h.gateMatch('Make Paperclip', 'Make Paperclip'), true);
   assert.strictEqual(h.gateMatch('Make Paperclips faster', 'Make Paperclip'), false);
+});
+
+// ---------- 0.3.0: fixes from run 2 ----------
+t('gateMatch finds projects without a price tag (the Emperor messages) by whole-word prefix', () => {
+  assert.strictEqual(h.gateMatch('Message from the Emperor of Drift\nGreetings, ClipMaker...', 'Message from the Emperor of Drift'), true);
+  assert.strictEqual(h.gateMatch('Reject Eliminate value drift permanently', 'Reject'), true);
+  assert.strictEqual(h.gateMatch('Rejected Plans (5 ops)', 'Reject'), false);
+});
+
+t('HARD_NEVER also blocks Space Exploration, Adversarial Cohesion and every Emperor message', () => {
+  const names = ['Space Exploration', 'Drone Flocking: Adversarial Cohesion', 'Everything We Are Was In You Knowledge...', 'So We Offer You Exile To a new world'];
+  for (const name of names) assert.strictEqual(h.pickProject([{ name, disabled: false }], [{ re: '.*' }], [], h.HARD_NEVER), null, name);
+  assert.strictEqual(h.pickProject([{ name: 'Drone flocking: alignment', disabled: false }], [{ re: '^Drone flocking' }], [], h.HARD_NEVER).name, 'Drone flocking: alignment');
+});
+
+t('plain names tolerate a leading article and a trailing counter, never a longer name; near misses are reported', () => {
+  assert.strictEqual(h.nameMatches('OODA Loop', 'The OODA Loop'), true);
+  assert.strictEqual(h.nameMatches('A Token of Goodwill...', 'Another Token of Goodwill...'), true);
+  assert.strictEqual(h.nameMatches('Threnody for the Heroes of Acre', 'Threnody for the Heroes of Acre 2'), true);
+  assert.strictEqual(h.nameMatches('HypnoDrones', 'Release the HypnoDrones'), false);
+  assert.strictEqual(h.nameMatches('Hadwiger', 'The Hadwiger Problem'), false);
+  assert.deepStrictEqual(h.nearMisses(['The Hadwiger Problem', 'Combat'], ['Hadwiger', { re: '^Hadwiger' }, 'Combat']),
+    [{ entry: 'Hadwiger', near: 'The Hadwiger Problem' }, { entry: '^Hadwiger', near: 'The Hadwiger Problem' }]);
+});
+
+t('stage2Spend: the first factory before any drone; the wire stock decides factories vs drones; no matter -> factories', () => {
+  const c = h.DEFAULTS.stage2, aff = (...ids) => ids.reduce((o, i) => (o[i] = true, o), {});
+  const s = o => Object.assign({ prod: 10000, cons: 1000, farms: 20, harvesters: 100, wireDrones: 100, factories: 60 }, o);
+  assert.strictEqual(h.stage2Spend(s({ factories: 0, afford: aff('btnHarvesterx10') }), c), null);                       // save for the first factory
+  assert.strictEqual(h.stage2Spend(s({ factories: 0, afford: aff('btnMakeFactory', 'btnHarvesterx10') }), c), 'btnMakeFactory');
+  assert.strictEqual(h.stage2Spend(s({ wire: 1e6, cps: 1e4, afford: aff('btnMakeFactory', 'btnHarvesterx10') }), c), 'btnMakeFactory'); // 100 s of wire piled
+  assert.strictEqual(h.stage2Spend(s({ wire: 10, cps: 1e4, afford: aff('btnMakeFactory', 'btnHarvesterx10') }), c), 'btnHarvesterx10'); // wire short: drones
+  assert.strictEqual(h.stage2Spend(s({ matter: 0, wire: 10, cps: 1e4, afford: aff('btnMakeFactory', 'btnHarvesterx10') }), c), 'btnMakeFactory');
+});
+
+t('clippers keep the money marketing is saving for', () => {
+  const c = h.DEFAULTS.clippers;
+  assert.strictEqual(h.unitChoice({ autoLevel: 60, autoCost: 200, megaVisible: false, funds: 250, hold: 0 }, c), 'auto');
+  assert.strictEqual(h.unitChoice({ autoLevel: 60, autoCost: 200, megaVisible: false, funds: 250, hold: 415 }, c), null);
+  const m = h.DEFAULTS.marketing;
+  assert.strictEqual(h.marketingHold({ adCost: 400, revPerSec: 15 }, m, m), 415);      // pays back in 267 s: hold it
+  assert.strictEqual(h.marketingHold({ adCost: 25600, revPerSec: 15 }, m, m), 0);      // 17,000 s: let the clippers spend
+});
+
+t('endingNext walks the ending in order, waits on disabled steps and keeps ops for the last two', () => {
+  const scr = (...l) => l.map(x => ({ label: x[0], disabled: !!x[1] }));
+  assert.strictEqual(h.endingNext(scr(['Message from the Emperor of Drift Greetings...']), 1e5), 'Message from the Emperor of Drift');
+  assert.strictEqual(h.endingNext(scr(['Accept Start over...'], ['Reject Eliminate value drift...']), 1e5), 'Reject');   // never Accept
+  assert.strictEqual(h.endingNext(scr(['Disassemble the Probes (100,000 ops)', true]), 1e5), null);
+  assert.strictEqual(h.endingNext(scr(['Disassemble Quantum Computing (100,000 ops)']), 150000), null);                // keep ops
+  assert.strictEqual(h.endingNext(scr(['Disassemble Quantum Computing (100,000 ops)']), 250000), 'Disassemble Quantum Computing');
+  assert.strictEqual(h.ENDING.includes('Accept'), false);
 });
 
 console.log('\n' + n + ' tests passed');

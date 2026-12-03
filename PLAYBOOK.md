@@ -1,6 +1,6 @@
 # Playbook: Universal Paperclips
 
-What worked, what did not, and the numbers behind it, from one complete run (start to the final paperclips) played through browser tools with a person watching and suggesting. Numbers depend on scale and on the choices made, so treat them as starting points and re-measure. The order in which things were learned, with every wrong turn, is in [docs/run-log.md](docs/run-log.md). **For the next run, start with [STRATEGY.md](STRATEGY.md)** (the speed strategy derived from the game source and this playbook). General rules for any game are in [AGENT_BRIEFING.md](AGENT_BRIEFING.md). The causal map is [docs/dynamics.md](docs/dynamics.md); how to choose script parameters and stop points is [docs/script-parameters.md](docs/script-parameters.md).
+What worked, what did not, and the numbers behind it, from the first complete run (start to the final paperclips, about 5.5 hours) played through browser tools with a person watching and suggesting; section 12 adds what the second run (about 2 h 22) changed. Numbers depend on scale and on the choices made, so treat them as starting points and re-measure. The order in which things were learned, with every wrong turn, is in [docs/run-log.md](docs/run-log.md). **For the next run, start with [STRATEGY.md](STRATEGY.md)** (the speed strategy derived from the game source and this playbook). General rules for any game are in [AGENT_BRIEFING.md](AGENT_BRIEFING.md). The causal map is [docs/dynamics.md](docs/dynamics.md); how to choose script parameters and stop points is [docs/script-parameters.md](docs/script-parameters.md).
 
 ## 0. The route on one page
 
@@ -143,9 +143,9 @@ Clip rate during stage 3 in this run: about 3e33 per second (factory-capped) -> 
 ## 9. Not verified
 
 - What Accept does and what a new universe keeps.
-- The stage-one modules (wire, price, units, invest) against the stage-one interface.
-- A matrix-aware tournament pick (the recorder exists; the rule was not finished).
-- Whether the Threnody series ends for good after "Pancorbo 2" or needs another unlock.
+- The `units` module (withdraw, buy, redeposit) in a live run; run 2 used `PC.withdrawTo` by hand instead.
+- The 0.3.0 changes in a live run: the seconds-based price thresholds with doubling steps, the marketing hold, `stage2.autoSwitch`, `PC.ending()` and the helper controllers were written from what run 2 did by hand, and are unit-tested but not yet played.
+- (Verified in run 2: the stage-one wire, price, clippers, marketing, investUp and invest modules; the computed tournament pick; the Threnody series continues while all probe trust is allocated.)
 
 ## 10. Next run: what to develop (set by the person watching)
 
@@ -159,9 +159,25 @@ Stage-1 questions to answer with measurements: the revenue-maximizing price and 
 ## 11. Corrections from the game source (read after the first run)
 
 - Swarm gifts are gift points spent on processors or memory, not Trust.
-- Quantum Compute adds the whole click value while below the cap (~7.7k-15k ops per second with a fast clicker), and with 8+ chips overflow above the cap stops decaying and banks up. In the first run Compute was treated as a minor helper; it is the operations engine.
+- Quantum Compute adds the whole click value while below the cap; in the first run Compute was treated as a minor helper, but it is the operations engine. (Run 2 corrected the rest of this line: overflow above the cap does decay even with ten chips; the peaks reach about cap + 12k.)
 - Strategic Modeling appears after Donkey Space (250 creativity); Hypno Harmonics after Catchy Jingle; the first stage-2 project (Tóth Tubule Enfolding) needs the stage-1 Tóth Sausage Conjecture.
 - Name the battles does not add max trust directly; it switches honor on, and Increase Max Trust (91,118 honor, fixed) adds +10 points.
-- Threnody is repeatable without a cap (creativity +10k and Yomi +4k per purchase). The first run's "no further Threnody after Pancorbo 2" was probably its trigger: it needs all probe trust allocated (used = max).
+- Threnody is repeatable without a cap (creativity +10k and Yomi +4k per purchase). The first run's "no further Threnody after Pancorbo 2" was probably its trigger: it needs all probe trust allocated (used = max). (Run 2 confirmed it; its "Threnody for the Heroes of …" names change with each battle.)
 - Total clips at the end are 3.0e55 (30 septendecillion), not 3.0e64.
 - The tournament pick can be computed exactly from the matrix on screen; the userscript does it (+24% Yomi over the best fixed pick, +35% with Strategic Attachment).
+
+## 12. The second run (about 2 h 22): what changed
+
+The full route is now [STRATEGY.md](STRATEGY.md); the chronological notes are at the end of [docs/run-log.md](docs/run-log.md). The points that overturned earlier beliefs:
+
+- **The loop comes first.** For the first quarter of an hour no recurring check was scheduled and no decision was made between messages. The userscript now has a heartbeat (`__pcbot.beat()`, shown in its panel).
+- **The investment engine is the stage-1 money source**, not a side line: deposited income grew from thousands to $54M in minutes once the engine had a few upgrades, and paid for Hostile Takeover, Full Monopoly and nine Tokens of Goodwill. Withdraw catches only the engine's cash; the stocks come out in lumps.
+- **Demand reacts more than proportionally to price**: lowering the price while clips pile up raised income. After a demand jump the price has to go up in big steps.
+- **Overflow ops decay even with ten chips** (peaks about cap + 12k): memory gates the big projects in every stage, and after the Release only swarm gifts add memory.
+- **Swarm slider:** memory per second grows with the square of the slider. Think in the middle while drones have slack, burst at 200 when drones are the limit.
+- **The first factory must come before any drone** at the start of stage 2, and the wire stock tells whether factories or drones are short.
+- **Space Exploration needs about all of Earth's matter as unused clips**; Disassemble All on factories refunds their full cost.
+- **Stage 3 needs production points from the start** (Factory, Harvester and Wire 1 each): replication costs 1e17 clips per new probe and the stock ran out twice when they were removed.
+- **Honor comes from creativity, not battles.** Half the battles are hindered and lost regardless of Combat; Monument and Threnodies give the honor. Strategic Attachment before Max Trust, because the ten new points cost about 580k Yomi.
+- **Speed, Nav and Hazard stay where the formula puts them**; measured, moving a Speed point to Replication gained 0.1% growth and nearly doubled battle losses.
+- **The person watching found most of the time losses** (a module switched off, money idle, a watcher blocking deposits, Think for memory). The fixes for each are in userscript 0.3.0 and the helpers.

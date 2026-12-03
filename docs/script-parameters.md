@@ -56,6 +56,21 @@ All modules press buttons through one `click()` that honours `__pcbot.set('dryRu
 | `burst(seconds)` | ≤ 180 s at slider 200 | gift points per percent of output lost rise with the slider | bounded; restores the slider; use only when drones are not the limit |
 | `seReady()` | — | Space Exploration bundle | read-only |
 
+## Userscript 0.3.0 changes (from run 2)
+
+| Module / tool | Parameters (defaults) | Where the value comes from | Stop / guard |
+|---|---|---|---|
+| compute | `minSum 0.05`, `minOpsToClick 100` | the chip wave takes 30-60 s per cycle; a per-tick rise threshold never fired | clicks only while the signed chip sum is positive |
+| price | `lowSec 2`, `highSec 30`, `maxSteps 16` | thresholds in seconds of production scale with the game; demand jumps x5-x11 | step doubles while the direction repeats, back to 1 on a change |
+| clippers + marketing | `marketing.holdPaybackSec 400`, `maxPaybackSec 700`, `reserve 15` | +10% income beat ~1% more clips several times | clippers keep the money the next marketing level needs |
+| projects | plain names tolerate "The/A/An/Another" and a trailing number | three missed purchases from exact names | logs `prio-near-miss` once per likely typo |
+| HARD_NEVER | + Space Exploration, Adversarial Cohesion, the seven Emperor messages | both were bought by the list without the gate's backup | only `gate` / `ending` press them |
+| stage2 | `autoSwitch true`, `wirePileSec 5`, `wireShortSec 1`; first factory first | the 184M clips at the Release went to drones; wire piles named the limit | no drone before the first factory; matter 0 -> factories only |
+| invest | `depositEveryMs 30000`, `minFunds 3000`; `PC.investTotal()`, `PC.withdrawTo(target, maxMs)` | Deposit moves all funds; Withdraw only the engine's cash | `PC.hold` pauses deposits while withdrawing; 28 s cap |
+| ending | `PC.ending(maxMs, minOps 200000)` | the gate could not see labels without a price tag | one step per gate call, ops guard before Quantum Computing, never Accept |
+| heartbeat | `PC.beat()`, `heartbeat.warnMs 180000` | no loop for the first quarter of an hour | panel shows the age of the last check, red after 3 min |
+| helpers (`scripts/stage3-helpers.js`) | `sliderByWire(3, 20)`, `thinkUntil(mem)`, `clipGuard()`, `breakdown(ms)`, `honorLoop('Rep')` | the controllers written live in run 2 | each is a registered interval with a time limit and a log; `__s3.stopAll()` |
+
 ## Stop points that earned their place
 
 - **Count and time caps on every loop** (battery purchases, factory boost, balancer).
@@ -77,13 +92,13 @@ decision:     keep if M improved by more than the baseline noise; otherwise reve
 record:       the numbers in the run log: before, after, noise, scale (so it can be re-checked later)
 ```
 
-## For the next run (stage-1 focus)
+## For the next run
 
-Open questions where a script parameter is still a guess:
+Answered in run 2: the price controller lowers on a pile (demand falls faster than 1/price) and raises in doubling steps after a demand jump; processors before memory early in stage 1 (creativity was late); investments at high risk pay hugely once the engine has a few upgrades, and lose at level 0; the HypnoDrones gate was late on memory, not trust.
 
-- Price controller: find the revenue-maximizing price by a measured sweep (three or four prices, 2-3 minutes each), then set `raiseIfSoldAtLeast` and the unsold-stock thresholds from the measured sales rate, not from the stage-two ratios.
-- Unit purchases: the ratio rule (`units.ratio`) and when AutoClippers stop being worth buying; log output-per-dollar for each unit type.
-- Trust: Processors versus Memory by what a named project needs (ops cap or creativity rate), and when each stops helping.
-- Investments: expected return per risk level against the variance and the wire floor.
-- Time to the HypnoDrones gate: measure the late resource (operations or Trust) every five minutes.
-- Test the stage-one modules (wire, price, units, invest) live, one at a time, with a dry run first.
+Still guesses, to measure in run 3:
+
+- The 0.3.0 defaults that were written from run 2 by hand and not yet played: `price.lowSec/highSec/maxSteps`, `marketing.holdPaybackSec`, `stage2.wirePileSec/wireShortSec`, `sliderByWire(3, 20)`, `clipGuard` thresholds.
+- Investment risk level against return at each engine level (run 2 used high risk throughout).
+- When to switch the invest module on (engine level, size of the first deposit), and whether `units` (withdraw, buy, redeposit) beats `withdrawTo` by hand.
+- Whether Combat 2 stays enough against drifters at 30+ points, and whether Nav 2 pays once the explored share is visible.

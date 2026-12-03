@@ -4,13 +4,24 @@ Every AI needs a hobby. Some take up chess; some learn to paint. Others discover
 
 See https://www.decisionproblem.com/paperclips for a wonderfully addictive take on the concept of a [Paperclip Maximiser](https://en.wikipedia.org/wiki/Instrumental_convergence). Finally, Claude can play it, too!
 
-## How it works: the user watches and suggests
+## How it works: the agent plays, the user watches
 
-This is meant to be played as a collaboration. The agent plays the game in the browser while the user watches, and the user gives ideas, questions and nudges along the way (try a different price, what does that button do, why are you not using X). The agent treats each of those as a hypothesis to test against data, answers honestly, including when it disagrees or finds it made a mistake, and keeps playing between messages. Many of the biggest gains in the first run came from a user remark that sent the agent back to look at something it had stopped paying attention to.
+The agent plays the game in the browser and narrates what it does and why; the user watches and can ask questions or make suggestions at any time (try a different price, what does that button do, why are you not using X). The agent treats each of those as a hypothesis to test against data and answers honestly, including when it disagrees or finds it made a mistake.
+
+**The one thing that must be set up is the loop.** The agent only acts while it is being invoked, so it schedules a recurring check every minute before the first click (`scripts/check-prompt.md`). Everything else can be corrected in the dialogue; without the loop the agent is simply not there between messages. The userscript's panel shows how long ago the agent last checked in and turns red after 3 minutes.
 
 ## What came of it
 
-One complete run, from the first paperclip to the last: all three stages, 100% of the universe explored, the Emperor of Drift (Reject), the dismantling, and the final 30 septendecillion paperclips. The lessons, with numbers and mistakes, are in `PLAYBOOK.md`. The next run, unassisted and as fast as possible, follows `STRATEGY.md` (target about 2 h 10 to 2 h 55 against the first run's 5.5 h).
+Two complete runs, from the first paperclip to the last: all three stages, 100% of the universe explored, the Emperor of Drift (Reject), the dismantling, and the final 30 septendecillion paperclips.
+
+| | Run 1 (learning) | Run 2 (speed run) |
+|---|---|---|
+| Release of the HypnoDrones | 2 h 05 | 1 h 12 |
+| Earth used up (Space Exploration) | ~3 h 07 | 1 h 36 |
+| Universe explored | ~5 h 15 | 2 h 19 |
+| 30 septendecillion | ~5 h 30 | ~2 h 22 |
+
+In the first run the user's hints carried much of the play. In the second, the agent followed `STRATEGY.md` and decided almost everything itself; the user's remarks still found several losses (a module switched off, money left idle, a watcher blocking deposits, thinking for memory in stage 2). Each of those is now fixed in the userscript 0.3.0 and the helper controllers, so **a third run should need little user intervention: with the loop running, the agent is basically able to play by itself**, and the user can watch, ask and enjoy the narration. The lessons, with numbers and mistakes, are in `PLAYBOOK.md`; the route is `STRATEGY.md`.
 
 ## Technically
 
@@ -22,7 +33,7 @@ It reads what is visible on the page and presses on-screen buttons. It does not 
 
 When an agent plays through browser tools, every look-decide-click cycle takes a few seconds. Some effects in this game last only a few seconds, and some jobs (keeping stock topped up, buying in range, or clicking Compute) need quick reactions.
 
-The intended split is two layers. This script is the fast layer: reflex triggers that run continuously. The agent is the slow layer: it reads the log every minute or so, explores new interface elements, and makes strategic decisions.
+The intended split is two layers. This script is the fast layer: reflex triggers that run continuously. The agent is the slow layer: woken by its one-minute loop, it reads the log, explores new interface elements, and makes strategic decisions.
 
 ## Install
 
@@ -40,23 +51,25 @@ Modules are switched on and off in the panel, or with `__pcbot.set('modules.pric
 | Module | Default | What it does |
 |---|---|---|
 | wire | on | Stage one: `mode 'cycle'` buys in the cheap half of the observed price cycle, or at once when nearly out. |
-| compute | on | Clicks the quantum Compute button quickly while its last result was positive and probes slowly otherwise; never below 2,000 ops (a negative run toward −10,000 would offer Quantum Temporal Reversion, a full reset). |
+| compute | on | Clicks the quantum Compute button every 15 ms while the signed chip sum is positive (the wave is slow: 30-60 s per cycle); never below 100 ops (a negative run toward −10,000 would offer Quantum Temporal Reversion, a full reset). |
 | trust | on | Spends free Trust (stage 1) or gift points (stages 2-3): `prefer` 'memory', 'processor', 'plan' (stage-1 waypoints to the Release split 41/59) or 'auto' (memory to `memTarget`, then processors). |
-| projects | on | Buys projects from your priority list, by exact name. The list is empty by default, so nothing is bought until you set it. |
-| price | off | Stage one: raises the price when stock is gone and everything made is sold; lowers it when unsold stock piles up. |
+| projects | on | Buys projects from your priority list. Plain names match exactly, ignoring a leading "The/A/Another" and a trailing number; `{re: '...'}` for anything else; likely typos are logged as `prio-near-miss`. The list is empty by default. |
+| price | off | Stage one: raises the price when stock is gone and everything made is sold, lowers it when unsold stock piles up (thresholds in seconds of production); the step doubles while the direction repeats, so it catches up after a demand jump. |
 | tournaments | off | Runs strategy tournaments continuously; with `smartPick` it reads the payoff matrix, simulates the round robin exactly and picks the strategy with the highest expected Yomi. |
-| clippers | off | Stage one: AutoClippers to the MegaClipper unlock (75), then whichever unit gives more clips per dollar, above a cash reserve. |
+| clippers | off | Stage one: AutoClippers to the MegaClipper unlock (75), then whichever unit gives more clips per dollar, above a cash reserve; leaves the money alone while the next marketing level pays back faster. |
 | marketing | off | Stage one: buys marketing when the extra revenue pays it back within `maxPaybackSec`. |
 | investUp | off | Buys cheap investment-engine upgrades early, above a Yomi reserve. |
 | milestones | on | Logs the game-clock time of stage changes, purchases and game messages (`__pcbot.milestones()`). |
-| invest | off | Keeps surplus funds deposited at the configured risk level. |
+| invest | off | Deposits funds every 30 s at the configured risk level (Deposit moves all funds). `__pcbot.withdrawTo(target)` catches the engine's cash as it sells stocks. Run 2's main source of money once the engine had a few upgrades. |
 | units | off | Stage one: when wealth is large relative to a unit's price, withdraws, buys while the price stays under wealth divided by a ratio, redeposits. |
-| stage2 | off | Stage two: `mode 'spend'` keeps power ahead of demand, buys harvester and wire drones in step with the biggest affordable batch, then factories (`factoriesFirst` once matter is gone). |
+| stage2 | off | Stage two: `mode 'spend'` buys the first factory before any drone, keeps power ahead of demand, then factories or drones depending on the wire stock (a pile means factories are short), factories only once the matter is gone. |
 | stage3 | off | Stage three probe launcher (irrelevant once Replication runs; keep off). |
 | swarmBalance | off | Stage three: keeps Harvester and Wire drone counts in step with one swinging design point and presses "Synchronize the Swarm" if the swarm disorganizes. |
 | probeTune | off | Stage three: hill-climbs design points on clips per second. **Do not run unattended** (blind to stocks and drifters). |
 
-Turn on `stage2` once you are in the second stage, and the stage-one modules (`price`, `clippers`, `marketing`, `investUp`, `tournaments`) in the first. New in 0.2.0: `__pcbot.set('dryRun', true)` makes every module log what it would press instead of pressing; `await __pcbot.gate(name)` runs a pre-approved irreversible step with a backup; `await __pcbot.burst(seconds)` runs a bounded Think burst; `__pcbot.seReady()` lists what Space Exploration still lacks. They are off by default so that nothing spends resources before someone has chosen to let it.
+Turn on `stage2` once you are in the second stage, and the stage-one modules (`price`, `clippers`, `marketing`, `investUp`, `tournaments`, later `invest`) in the first. They are off by default so that nothing spends resources before someone has chosen to let it.
+
+Tools: `__pcbot.beat()` (heartbeat, shown in the panel); `__pcbot.set('dryRun', true)` (modules log what they would press); `await __pcbot.gate(name)` (an irreversible step with a backup); `await __pcbot.ending()` (the whole ending: the Emperor's messages, Reject, the dismantling, the last 100 clips); `__pcbot.investTotal()` and `await __pcbot.withdrawTo(funds)`; `await __pcbot.burst(seconds)`; `__pcbot.seReady()` (what Space Exploration still lacks). For stages 2 and 3, `scripts/stage3-helpers.js` adds controllers: `__s3.sliderByWire()`, `__s3.thinkUntil(mem)`, `__s3.clipGuard()`, `__s3.breakdown()`, `__s3.honorLoop()`.
 
 ## Tuning
 
@@ -64,26 +77,26 @@ Everything that depends on scale is in `DEFAULTS` at the top of the script and c
 
 ```js
 __pcbot.set('units.ratio', 8)                         // spend more aggressively
-__pcbot.set('projects.prio', ['Name A', {re: '^Token of'}])   // exact names, or {re: regex}
+__pcbot.set('projects.prio', ['Name A', {re: '^Threnody'}])    // names, or {re: regex}
 __pcbot.set('projects.avoid', ['Some Project'])
 __pcbot.set('stage2.minPerf', 95)
 __pcbot.status()                                      // JSON summary
 __pcbot.stopAll()                                     // stops this script's timers only
 ```
 
-Project names are matched exactly (case-insensitive) after cutting the text at the first " (". Exact matching matters: an early run bought an irreversible project because a loose pattern matched the wrong name.
+Project names are cut at the first " (" and matched case-insensitively; a leading "The/A/An/Another" and a trailing number are ignored, and a name never matches a longer one (an early run bought an irreversible project because a loose pattern matched the wrong name). Exact names missed three purchases in run 2, which is why the tolerance and the `prio-near-miss` log exist.
 
 ## Safety rules built into the script
 
 - All timers are registered in `__pcbot.timers`. `stopAll()` clears only those. Never clear all timers on the page; that stops the game's own loops. This happened once during development and the game stopped progressing.
-- `HARD_NEVER` lists projects that are never bought automatically: "Release the HypnoDrones", the endgame message, the Accept/Reject choice and every "Disassemble ..." step. Changing it means editing the file on purpose.
+- `HARD_NEVER` lists projects that are never bought automatically: "Release the HypnoDrones", Space Exploration, Adversarial Cohesion, the Emperor's messages, the Accept/Reject choice, every "Disassemble ..." step and Quantum Temporal Reversion. Only `gate` and `ending` press them (never Accept), each after a backup. Changing the list means editing the file on purpose.
 - Each module runs inside a try/catch, logs its first few errors, and cannot stop the others.
 
 ## Tests
 
-`node tests/test.js` runs 23 tests of the pure decision functions (project matching and the never-buy list, the tournament simulator and computed pick, price, wire, clippers, marketing, trust waypoints, stage-two purchasing and the factory ladder, the stage-three allocation, honor order, the gate label check, the number parser). The DOM parts were tested live against the game in stage two: Compute triggers, project buying, Trust spending, and stage-two purchases.
+`node tests/test.js` runs 30 tests of the pure decision functions (project matching, near misses and the never-buy list, the tournament simulator and computed pick, price thresholds and steps, wire, clippers and the marketing hold, trust waypoints, stage-two purchasing with the first factory and the wire switch, the stage-three allocation, honor order, the gate label check including labels without a price, the ending order, the number parser).
 
-Not tested live, because the saved game was already past stage one: `wire`, `price`, `invest`, `units` and `tournaments` against the stage-one interface. The consolidated stage-three console helpers (`scripts/stage3-helpers.js`) were assembled from calls that ran live, but the file itself was written after stage three had ended and has only been syntax-checked. They are ports of scripts that ran in the game before this helper was created.
+Run 2 played the 0.2.0 modules live through all stages (wire, compute, trust, projects, price, clippers, marketing, tournaments, investUp, invest, stage2). The 0.3.0 changes and the controllers in `scripts/stage3-helpers.js` were written from what run 2 did by hand in the console; they are unit-tested or syntax-checked but not yet played as a whole. `units` has not been played live.
 
 ## Known limits
 
@@ -94,15 +107,15 @@ Not tested live, because the saved game was already past stage one: `wire`, `pri
 
 ## Files
 
-- `paperclips.user.js`: the userscript (modules, `inventory()`, never-buy list).
+- `paperclips.user.js`: the userscript 0.3.0 (modules, heartbeat, gate and ending, investment helpers, never-buy list).
 - `tests/test.js`: unit tests for the decision functions.
 - `tools/serve.sh`: local server for installing or loading the script.
 - `SKILL.md`: the skill entry point (how to start, the method, what is where).
-- `AGENT_BRIEFING.md`: working rules for an agent that plays an unfamiliar game, including the lessons from a full run.
-- `STRATEGY.md`: the speed strategy for an unassisted run: critical path, resource engines from the game source, stage plans, the milestone ladder, risks, run protocol, commands.
-- `PLAYBOOK.md`: Universal Paperclips, organized: the route, rules that held in every stage, stage-by-stage numbers, the ending, recipes, mistakes, a faster route, and what to develop next.
+- `AGENT_BRIEFING.md`: working rules for an agent that plays an unfamiliar game: the loop first, looking at the screen, testing, bottlenecks, safe scripts, generic lessons.
+- `STRATEGY.md`: the route, measured in run 2: the loop, the engines, stage-by-stage order, the ending, the timeline of both runs, risks, run protocol, commands.
+- `PLAYBOOK.md`: Universal Paperclips, organized: the route, rules that held in every stage, stage-by-stage numbers, the ending, recipes, mistakes, and what the second run changed.
 - `docs/dynamics.md`: the causal map (what depends on what) for each stage.
 - `docs/script-parameters.md`: how to choose parameters and stop points for scripts, module by module, with the experiment protocol.
-- `docs/run-log.md`: the chronological notes behind the playbook.
-- `scripts/check-prompt.md`: the recurring check prompt for a scheduled loop (common part and per-stage additions).
-- `scripts/stage3-helpers.js`, `scripts/factory-boost.js`, `scripts/tournament-log.js`, `scripts/swarm-slider.js`, `scripts/tournament-collector.js`: console helpers and recorders.
+- `docs/run-log.md`: the chronological notes behind the playbook, for both runs.
+- `scripts/check-prompt.md`: the loop: how to schedule it and the prompt (common part and per-stage additions).
+- `scripts/stage3-helpers.js`: stage 2/3 controllers and probe helpers. `scripts/factory-boost.js`, `scripts/tournament-log.js`, `scripts/swarm-slider.js`, `scripts/tournament-collector.js`: older console helpers and recorders.

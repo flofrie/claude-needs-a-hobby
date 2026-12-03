@@ -1,48 +1,58 @@
-# Recurring check prompt (for CronCreate or /loop)
+# Recurring check prompt (the loop)
 
-An agent only acts while a turn is running; between turns nothing watches the game. Schedule a recurring check that re-invokes you:
-`CronCreate` with cron `*/2 * * * *` (smallest step one minute; fires only when you are idle; session-only; expires after 30 days), or the user types `/loop 2m <prompt>`.
-Replace `<TAB_ID>`, keep the stage section that applies (update it at each stage change), and fill in the current gate. Every wake-up starts with little memory of the conversation, so the rules that matter are in the prompt itself. The strategy is in `STRATEGY.md`; the ladder table there is the reference for "the current gate".
+An agent only acts while a turn is running; between turns nothing watches the game. **Schedule this before the first click.** It is the one piece of setup the person watching cannot fix later in the dialogue: everything else they can point out, but without a loop the agent is not there to act on it.
+
+- `CronCreate` with cron `* * * * *` (one minute is the smallest step; it fires only while the session is idle and can start up to half a period late; session-only; expires after 30 days), or the user types `/loop 1m <prompt>`.
+- Confirm with `CronList`. At each stage change, `CronDelete` the job and create it again with that stage's section, so every wake-up carries the current rules.
+- Every check starts with `__pcbot.beat()`: the userscript panel shows how long ago that was and turns red after 3 minutes.
+- Replace `<TAB_ID>`. The strategy is `STRATEGY.md`.
 
 ## Common part
 
 ```
-Game check (Universal Paperclips, tab <TAB_ID>; if invalid call tabs_context_mcp). Calls under 30 s, no unbounded loops. Unassisted speed run by the game clock, with narration.
-Pre-approved irreversible steps (do them via `await __pcbot.gate('<exact name>')`, which backs up first): Release the HypnoDrones, Space Exploration,
-Adversarial Cohesion, the Emperor messages, Reject, every Disassemble step, Make Paperclip x100. Never: Quantum Temporal Reversion, Accept.
-0) __pcbot.inventory(): one line for every NEW or CHANGED element and every project (what it is, what it might do, act or not).
-1) Name the CURRENT GATE from STRATEGY.md section 7 and the resource that is late for it. Point every flexible resource at it.
-   Re-read __pcbot.cfg.projects.prio: only the next intended purchase(s); names that change after each purchase need regex entries.
-2) Alive check (two readings), __pcbot exists, swarm Active (stage 2/3), no module errors in __pcbot.logBuf.
-3) Stocks and rates, not only output: the stock that piles up or runs out names the limit. One change at a time, measure 10-15 s, keep or revert.
-4) Narrate: what you did and why, the chain behind it ("X multiplies Y by k, so ..."), and the alternatives when two options are close. A fuller note at each milestone with __pcbot.milestones().
-5) Abort/revert: output down >50% for >30 s, a stock running out, a repeating module error -> undo the last change, say so.
-6) Write new measurements to PLAYBOOK.md / STRATEGY.md and commit. Keep the report short.
+Game check (Universal Paperclips, tab <TAB_ID>; if invalid call tabs_context_mcp). First: __pcbot.beat(). Calls under 30 s, no unbounded loops.
+Speed run by the game clock, with short narration for the user (interesting choices and close alternatives, not every click). Strategy: STRATEGY.md.
+Irreversible steps only through `await __pcbot.gate('<name>')` or `await __pcbot.ending()` (backup first): Release the HypnoDrones, Space Exploration,
+Adversarial Cohesion, the Emperor messages, Reject, every Disassemble step, the last 100 clips. Never: Quantum Temporal Reversion, Accept. Only read the screen and press buttons.
+0) What is new or changed on screen (projects, buttons, messages): act or not.
+1) Name the CURRENT GATE and its late resource; point flexible resources at it. Keep __pcbot.cfg.projects.prio to the next intended purchases; read __pcbot.logBuf for 'prio-near-miss'.
+2) What is IDLE: money with nothing to buy, Yomi above the next need, creativity piling up, a module that should be on, a watcher that should be off? Spend or re-point it.
+3) Modules on for this stage, no repeating errors in __pcbot.logBuf. Only one owner per resource (no manual price changes while the price module runs, one slider controller at a time).
+4) Stocks and rates, not only output: the stock that piles up or runs out names the limit. One change at a time, measure 10-15 s, keep or revert.
+5) Narrate in 2-5 sentences. Abort/revert: output down >50% for >30 s, a stock running out, a repeating module error -> undo the last change, say so.
 ```
 
 ## Stage 1 additions
+
 ```
-Modules: wire (mode 'cycle'), compute, trust (prefer 'plan': [[5,1],[5,10],[5,35],[41,59]]), projects, price, clippers, marketing, tournaments (smartPick), investUp, invest after Algorithmic Trading.
-Chain: creativity to 250 (Donkey Space -> Strategic Modeling) and the Compute engine (8 chips) -> continuous tournaments -> CEV -> Cure + Baldness -> Global Warming, World Peace, Full Monopoly.
-Money: demand multipliers first (Hypno Harmonics, Hostile Takeover, Full Monopoly); MegaClipper vs token: the shorter of the two clocks. Aim: 25 milestones + 8 tokens.
-Release only when: trust 100, HypnoDrones owned, 20k creativity and ~86k Yomi banked, Tóth Sausage Conjecture owned, split 41 processors / 59 memory.
+Modules: wire, compute, trust (prefer 'plan'), projects, price, clippers, marketing (holds the clippers' money while it pays back fast), tournaments (smartPick), investUp (Yomi reserve = next trust project), invest once the engine has a few levels.
+While hand-clicking still matters (until MegaClippers), spend the rest of the call clicking btnMakePaperclip every 40 ms when wire > 50.
+Chain: memory 10 -> Quantum Computing + chips; creativity trust projects -> Donkey Space -> Strategic Modeling -> continuous tournaments; Hypno Harmonics at once;
+CEV -> Cure + Baldness -> World Peace, Global Warming; engine upgrades from the first Yomi; $10k deposit -> Hostile Takeover.
+Money: investments are the main source; withdraw with `await __pcbot.withdrawTo(target)`. After Hostile Takeover/Full Monopoly raise the price at once and spend spare money on MegaClippers.
+Release at trust 100 with HypnoDrones owned and Yomi > 86k; split 41 processors / 59 memory.
 ```
 
 ## Stage 2 additions
+
 ```
-Modules: stage2 (mode 'spend', factoryTargets [10,20,50]), trust (prefer 'auto', memTarget 125), tournaments, compute, projects.
-Unlock chain first (Tóth Tubule, Power Grid, Nanoscale Wire, both drones, Clip Factories). Momentum at 30 farms; power must never fall short (check supply >= demand after purchases).
-Factories 10/20/50, drones 200/500/5k/50k; Adversarial Cohesion (50k Yomi) and Supply Chain (1e21 clips) are the quadratic steps. Harvester/wire count ratio <= 1.5.
-Gifts: `await __pcbot.burst(60)` only when drones are not the limit. Space Exploration: `__pcbot.seReady()`; Disassemble All factories only if unused clips are short.
+Modules: stage2 (spend; autoSwitch reads the wire stock), compute, trust (prefer 'auto', memTarget for the next big project), projects, tournaments.
+The first factory comes before any drone. Momentum at 30 farms; power never short afterwards (check supply >= demand).
+Memory only from gifts: the ladder needs 80k/85k/100k ops and Space Exploration 120k. Drones with slack (wire piling) -> __s3.sliderByWire(); drones the limit -> __s3.thinkUntil(mem).
+Factories 10/20/50 (pause clip spending before the Supply Chain), drones 500/5k/50k; Adversarial Cohesion through the gate.
+Space Exploration: __pcbot.seReady(); stop clip spending near the end of the matter; Disassemble All factories refunds their cost; pause tournaments for the 120k ops; then gate.
 ```
 
 ## Stage 3 additions
+
 ```
-First: Reboot the Swarm, Elliptic Hull, Probe Trust with banked Yomi, Entertain the Swarm, bursts to 300-600 processors.
-Allocation: target = __pcbot.api.growthAllocation(points, {elliptic, speed: 2, nav: 1, combat: 2..3}); apply with __s3.applyAllocation(target) (scripts/stage3-helpers.js).
-Keep wire drones >= 1.25*sqrt(Rep*probes), harvesters >= sqrt(Rep*probes) with one-point bursts; guarded Factory point when wire piles up.
-Honor: Combat after the first battle; OODA Loop and Name the battles at 10M combat losses; __s3.winRate() at Combat 4/6/8; __s3.honorStep() (Max Trust when affordable, Monument before Threnody).
-Drifters < 10% of probes. Log exploration %; ETA = ln(100/explored)/growth. Before the ending: ops >= 200k before Disassemble Quantum Computing; cancel this loop only after the last clip.
+First minute: probe trust with the banked Yomi (max 20), Elliptic Hull, launch ~2M probes by clicking, allocation Speed 1 Nav 1 Haz 5 Rep 10 plus Factory 1 Harvester 1 Wire 1.
+Run __s3.clipGuard() (slider vs clip stock) and keep the production points: the clip stock must never run out.
+Gifts: memory to ~245 (Combat 150k, OODA 175k, Glory 200k, Monument 250k), then processors for creativity.
+Combat after the first battles (2 is enough), OODA Loop with Speed 2. Honor from creativity: Name the battles -> Monument -> Threnodies -> Strategic Attachment -> Max Trust;
+__s3.honorLoop() buys the new points and puts them into Replication. No more Threnodies after the Max Trust step.
+Measure with __s3.breakdown(): births, hazards, drift, battles, explored growth and ETA. New points into Replication; Speed, Nav, Hazard stay.
+At 100% explored: `await __pcbot.ending()` (repeat until it reports the last clips). Cancel this cron only after the last clip.
 ```
 
 Limits: the smallest interval is one minute; jobs run only while the session is idle and can start up to half a period late; jobs live only in the session and expire after 30 days. Cancel with `CronDelete`.

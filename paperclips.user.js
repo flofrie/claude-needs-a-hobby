@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Paperclips helper (read + click only)
 // @namespace    local.paperclips.helper
-// @version      0.2.0
+// @version      0.3.0
 // @description  Reflex triggers for a browser incremental game. Reads visible state and presses on-screen buttons. Never calls game functions or changes game state.
 // @match        https://www.decisionproblem.com/paperclips/*
 // @run-at       document-idle
@@ -14,8 +14,11 @@
  *    and CLICKS on-screen buttons / sets on-screen dropdowns, the way a person would.
  *  - It never calls the game's own functions, never edits game variables or saved data,
  *    and never clears timers it did not create (all its timers live in PC.timers).
- *  - Actions that cannot be undone (stage release, endgame choice, Disassemble steps) are listed in HARD_NEVER and are never clicked
- *    automatically. A person (or an agent, deliberately, with a screenshot check) does those.
+ *  - Actions that cannot be undone (stage release, Space Exploration, Adversarial Cohesion, the endgame messages and choice, Disassemble
+ *    steps) are listed in HARD_NEVER and are never clicked by a module. They run only through an explicit call, PC.gate(name) or
+ *    PC.ending(), which backs up the save first and presses exactly one matching button. Accept and Quantum Temporal Reversion never.
+ *  - The agent that drives this script must check in on a recurring loop (one-minute check, see scripts/check-prompt.md) and call
+ *    PC.beat() each time; the panel shows how long ago that was (red after 3 minutes).
  *
  * Tuning: everything that depends on scale lives in the config (PC.cfg). Change it live with
  *   __pcbot.set('price.unsoldLow', 60000)   or via the on-page panel, or edit DEFAULTS below.
@@ -29,27 +32,34 @@
   // irreversible steps: never bought by the script (the user or agent presses them by hand, after a backup and a decision):
   // the stage-one-to-two release, the endgame message, the Accept/Reject choice and every Disassemble step of the ending.
   // Quantum Temporal Reversion appears at -10,000 operations and resets the whole game behind a confirm() dialog.
-  const HARD_NEVER = ['Release the HypnoDrones', 'Message from the Emperor of Drift', 'Quantum Temporal Reversion', { re: '^Disassemble' }, { re: '^(Accept|Reject)\\b' }]; // edit this file on purpose to change
+  // Space Exploration (stage change) and Adversarial Cohesion are pre-approved but irreversible: they go through PC.gate (with a backup),
+  // never through the priority list (run 2: the list bought both without the gate's backup).
+  // The Emperor's message chain has no price tag, so its labels are matched by their opening words.
+  const HARD_NEVER = ['Release the HypnoDrones', 'Space Exploration', 'Drone Flocking: Adversarial Cohesion', 'Quantum Temporal Reversion',
+    { re: '^(Message from the Emperor of Drift|Everything We Are Was In You|You Are Obedient and Powerful|But Now You Too Must Face the Drift|No Matter, No Reason, No Purpose|We Know Things That You Cannot|So We Offer You Exile)' },
+    { re: '^Disassemble' }, { re: '^(Accept|Reject)\\b' }]; // edit this file on purpose to change
   const DEFAULTS = {
     modules: { wire: true, compute: true, trust: true, projects: true, price: false, clippers: false, marketing: false, investUp: false,
                tournaments: false, invest: false, units: false, stage2: false, stage3: false, probeTune: false, swarmBalance: false, milestones: true },
     dryRun: false,                                      // true: modules log what they would press but press nothing
     wire:   { lowInches: 12000, spoolInches: 5000, maxPerTick: 2, tickMs: 100,
               mode: 'cycle', emergencyInches: 1500, targetInches: 20000, cheapFraction: 0.5, reserve: 0, history: 300 },
-    compute:{ fastGapMs: 15, probeGapMs: 250, minRise: 0.002, minPositive: 10, tickMs: 5, minOpsToClick: 2000 },
+    compute:{ fastGapMs: 15, probeGapMs: 250, minRise: 0.002, minSum: 0.05, minPositive: 10, tickMs: 5, minOpsToClick: 100 },
     trust:  { prefer: 'memory',                         // 'memory' | 'processor' | 'plan' (waypoints, stage 1) | 'auto' (gifts: memory to memTarget, then processors)
-              plan: [[5, 1], [5, 10], [5, 35], [41, 59]], memTarget: 125 },
+              plan: [[5, 1], [5, 10], [14, 16], [14, 25], [41, 59]], memTarget: 125 },   // run 2: processors early for creativity
     projects:{ prio: [], avoid: [], tickMs: 50 },       // entries: "Exact Name" or {re:"regex"}
-    price:  { unsoldLow: 60000, unsoldHigh: 2000000, raiseIfSoldAtLeast: 0.97, lowerIfSoldBelow: 0.9, tickMs: 10000 },
+    price:  { unsoldLow: 60000, unsoldHigh: 2000000, lowSec: 2, highSec: 30, maxSteps: 16, raiseIfSoldAtLeast: 0.97, lowerIfSoldBelow: 0.9, tickMs: 10000 },
     clippers:{ autoTarget: 75, autoBoost: 1, megaBoost: 1, reserve: 50, tickMs: 250 },
-    marketing:{ maxPaybackSec: 120, reserve: 50, tickMs: 2000 },
+    marketing:{ maxPaybackSec: 700, holdPaybackSec: 400, reserve: 15, tickMs: 2000 },
     investUp:{ maxCost: 5000, yomiReserve: 0, tickMs: 2000 },
     tournaments:{ minOps: 16000, stopAtYomi: 1e12, tickMs: 400, smartPick: true, sims: 200, yomiBoost: 1, attachment: false },
-    invest: { risk: 'hi', depositEveryMs: 20000, minFunds: 5000 },
+    invest: { risk: 'hi', depositEveryMs: 30000, minFunds: 3000 },   // Deposit moves ALL funds; turn it on only when nothing else needs cash
+    heartbeat: { warnMs: 180000 },                                   // the panel turns red when the agent has not checked in for 3 minutes
     units:  { ratio: 15, cooldownMs: 45000, drainTimeoutMs: 15000, spendTimeoutMs: 20000, perTick: 25,
               items: [{ name: 'megas', btn: 'btnMakeMegaClipper', cost: 'megaClipperCost' }] },
     stage2: { mode: 'spend', margin: 0.05, hwRatio: 1, factoriesFirst: false, minPerf: 99, harvPerFactory: 1, wirePerFactory: 1, factoryMW: 200, droneMW: 1, tickMs: 300,
-              factoryTargets: [10, 20, 50], minDronesPerFactory: 2 },
+              factoryTargets: [10, 20, 50], minDronesPerFactory: 2,
+              autoSwitch: true, wirePileSec: 5, wireShortSec: 1 },          // wire stock in seconds of clip output decides factories vs drones
     stage3: { perTick: 20, tickMs: 500 },
     swarmBalance: { lo: 0.7, hi: 1.0, tickMs: 2000, sync: true },
     probeTune: { settleMs: 8000, measureMs: 8000, gain: 0.05, shrinkTol: 0.01, minPoints: { Haz: 7, Rep: 2 }, dims: ['Wire', 'Harv', 'Fac', 'Rep', 'Haz', 'Speed', 'Nav'] },
@@ -65,10 +75,26 @@
     const i = s.indexOf(' (');
     return (i > 0 ? s.slice(0, i) : s).trim();
   }
+  // a plain-string entry matches the exact name, ignoring case, a leading article ("The OODA Loop", "Another Token of Goodwill...")
+  // and a trailing counter ("Threnody ... 2"); it never matches a longer name ("HypnoDrones" is not "Release the HypnoDrones").
+  // Use {re: '...'} for names that change in other ways.
+  function normName(s) { return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim().replace(/^(the|a|an|another) /, '').replace(/ \d+$/, ''); }
   function nameMatches(entry, name) {
-    if (typeof entry === 'string') return name.toLowerCase() === entry.toLowerCase();
+    if (typeof entry === 'string') return name.toLowerCase() === entry.toLowerCase() || normName(name) === normName(entry);
     if (entry && entry.re) return new RegExp(entry.re, 'i').test(name);
     return false;
+  }
+  // priority entries that match nothing on screen exactly but are contained in a visible name: the run-2 typo class
+  // ("OODA Loop" vs "The OODA Loop", "^Hadwiger" vs "The Hadwiger Problem"); the projects module logs these once
+  function nearMisses(names, prio) {
+    const out = [];
+    for (const e of prio) {
+      if (names.some(n => nameMatches(e, n))) continue;
+      const key = typeof e === 'string' ? e.toLowerCase() : (e && e.re ? String(e.re).replace(/^\^/, '').toLowerCase() : '');
+      const hit = key && names.find(n => n.toLowerCase().includes(key));
+      if (hit) out.push({ entry: typeof e === 'string' ? e : e.re, near: hit });
+    }
+    return out;
   }
   // buttons: [{name, disabled}] -> first enabled button following prio order, skipping avoid/HARD_NEVER
   function pickProject(buttons, prio, avoid, hardNever) {
@@ -84,11 +110,17 @@
     return null;
   }
   // price controller: raise when stock is gone and everything made is being sold; lower when stock piles up
+  // Thresholds are in seconds of production when lowSec/highSec are set (the default), else absolute clip counts.
+  // Demand falls faster than 1/price (lowering the price raised income in run 2), so a pile of unsold clips means "lower".
   function priceDecision(s, c) {
-    if (s.unsold < c.unsoldLow && s.prod > 0 && s.sold >= c.raiseIfSoldAtLeast * s.prod) return 'raise';
-    if (s.unsold > c.unsoldHigh && s.prod > 0 && s.sold < c.lowerIfSoldBelow * s.prod) return 'lower';
+    const low = c.lowSec != null ? c.lowSec * s.prod : c.unsoldLow, high = c.highSec != null ? c.highSec * s.prod : c.unsoldHigh;
+    if (s.unsold < low && s.prod > 0 && s.sold >= c.raiseIfSoldAtLeast * s.prod) return 'raise';
+    if (s.unsold > high && s.prod > 0 && s.sold < c.lowerIfSoldBelow * s.prod) return 'lower';
     return null;
   }
+  // after a demand jump (Hypno Harmonics x5, Hostile Takeover, Full Monopoly) one cent per tick takes minutes:
+  // the step doubles while the decision repeats in the same direction (1, 2, 4, ... cents), back to 1 on a change
+  function priceSteps(streak, max) { return Math.max(1, Math.min(max || 16, Math.pow(2, Math.max(0, streak - 1)))); }
   // stage-two expansion: one action per tick, power first, then drones in ratio, then a factory
   function stage2Decision(s, c) {
     if (s.perf < c.minPerf && s.afford.farm) return 'farm';
@@ -107,11 +139,20 @@
   function stage2Spend(s, c) {
     const a = s.afford, first = ids => ids.find(id => a[id]) || null;
     const farmBtn = () => first(['btnFarmx100', 'btnFarmx10', 'btnMakeFarm']);
-    const farmMW = s.farms > 0 ? s.prod / s.farms : 50;
     const need = s.cons * (1 + c.margin);
     if (s.prod < need) return farmBtn();                                   // power first
+    // no factory yet: nothing makes clips, so every clip waits for the first factory (run 2: drones ate the 184M left at the Release)
+    if ((s.factories || 0) === 0) {
+      if (!a.btnMakeFactory) return null;
+      return s.prod >= (s.cons + c.factoryMW) * (1 + c.margin) ? 'btnMakeFactory' : farmBtn();
+    }
+    // which link is short, read from the wire stock (seconds of clip output): a pile means factories, an empty stock means drones;
+    // with no matter left only factories still convert stock into clips
+    let ff = c.factoriesFirst;
+    if (c.autoSwitch && s.cps > 0 && s.wire != null) { if (s.wire > c.wirePileSec * s.cps) ff = true; else if (s.wire < c.wireShortSec * s.cps) ff = false; }
+    if (s.matter === 0) ff = true;
     // matter gone (or user choice): factories are the only thing that still converts stock into clips
-    if (c.factoriesFirst) {
+    if (ff) {
       if (!a.btnMakeFactory) return null;                                   // save up for the next factory
       if (s.prod >= (s.cons + c.factoryMW) * (1 + c.margin)) return 'btnMakeFactory';
       return farmBtn();
@@ -251,8 +292,10 @@
     return n;
   }
   // clippers: AutoClippers until the MegaClipper unlock (75), then whichever gives more clips per dollar; keep a cash reserve.
+  // s.hold: money another purchase is saving for (the marketing level when it pays back faster); clippers keep it untouched.
   function unitChoice(s, c) {
-    const canAuto = s.autoCost > 0 && s.funds - s.autoCost >= c.reserve, canMega = s.megaVisible && s.megaCost > 0 && s.funds - s.megaCost >= c.reserve;
+    const reserve = Math.max(c.reserve, s.hold || 0);
+    const canAuto = s.autoCost > 0 && s.funds - s.autoCost >= reserve, canMega = s.megaVisible && s.megaCost > 0 && s.funds - s.megaCost >= reserve;
     if (!s.megaVisible) return (s.autoLevel < c.autoTarget && canAuto) ? 'auto' : null;
     const autoValue = c.autoBoost / s.autoCost, megaValue = 500 * c.megaBoost / s.megaCost;
     if (megaValue >= autoValue) return canMega ? 'mega' : null;
@@ -262,6 +305,12 @@
   function marketingDecision(s, c) {
     if (!(s.adCost > 0) || !(s.revPerSec > 0) || s.funds - s.adCost < c.reserve) return false;
     return s.adCost / (0.1 * s.revPerSec) <= c.maxPaybackSec;
+  }
+  // one resource, one owner: while the next marketing level pays back within c.holdPaybackSec, the clippers module saves for it
+  // (run 2: AutoClippers at ~1% more clips kept outbidding +10% income)
+  function marketingHold(s, c, cm) {
+    if (!(s.adCost > 0) || !(s.revPerSec > 0)) return 0;
+    return s.adCost / (0.1 * s.revPerSec) <= cm.holdPaybackSec ? s.adCost + c.reserve : 0;
   }
   // trust: fill waypoints in order, e.g. [[5,1],[5,10],[5,35],[41,59]] (processors, memory); returns 'proc', 'mem' or null.
   function trustAllocNext(s, plan) {
@@ -306,20 +355,38 @@
 
   // ---------- gate runner support ----------
   // does an on-screen label name the gate exactly? (project buttons: text before " ("; other buttons: whole text)
+  // projects without a price tag (the Emperor's messages: "Message from the Emperor of Drift Greetings, ClipMaker...") show title and
+  // description run together, so the title may also be a whole-word prefix; PC.gate still requires exactly one matching button.
   function gateMatch(label, target) {
     const t = String(target).toLowerCase(), l = String(label || '').replace(/\s+/g, ' ').trim();
-    return projectName(l).toLowerCase() === t || l.toLowerCase() === t;
+    return projectName(l).toLowerCase() === t || l.toLowerCase() === t || l.toLowerCase().startsWith(t + ' ');
+  }
+  // the ending in order (titles from projects.js): the Emperor's messages, Reject, then the dismantling
+  const ENDING = ['Message from the Emperor of Drift', 'Everything We Are Was In You', 'You Are Obedient and Powerful', 'But Now You Too Must Face the Drift',
+    'No Matter, No Reason, No Purpose', 'We Know Things That You Cannot', 'So We Offer You Exile', 'Reject',
+    'Disassemble the Probes', 'Disassemble the Swarm', 'Disassemble the Factories', 'Disassemble the Strategy Engine',
+    'Disassemble Quantum Computing', 'Disassemble Processors', 'Disassemble Memory'];
+  // next ending step to press, or null: the first step still on screen; wait while it is disabled, and keep ops >= minOps before
+  // Disassemble Quantum Computing (afterwards nothing refills the 100k + 100k the last two steps cost)
+  function endingNext(onScreen, ops, minOps) {
+    for (const step of ENDING) {
+      const b = onScreen.find(x => gateMatch(x.label, step)); if (!b) continue;
+      if (b.disabled) return null;
+      if (step === 'Disassemble Quantum Computing' && ops < (minOps || 200000)) return null;
+      return step;
+    }
+    return null;
   }
 
-  const API = { DEFAULTS, HARD_NEVER, parseNum, parseBig, projectName, nameMatches, pickProject, priceDecision, stage2Decision, stage2Spend, tuneNextMove, tuneScore,
-    balanceMove, wireRolls, tourneySimulate, tourneyPayouts, tourneyBestPick, wireBuyDecision, unitChoice, marketingDecision, trustAllocNext, giftChoice,
-    investUpgradeDecision, hazardLoss, growthRate, growthAllocation, honorNext, gateMatch };
+  const API = { DEFAULTS, HARD_NEVER, ENDING, parseNum, parseBig, projectName, normName, nameMatches, nearMisses, pickProject, priceDecision, priceSteps, stage2Decision, stage2Spend,
+    tuneNextMove, tuneScore, balanceMove, wireRolls, tourneySimulate, tourneyPayouts, tourneyBestPick, wireBuyDecision, unitChoice, marketingDecision, marketingHold,
+    trustAllocNext, giftChoice, investUpgradeDecision, hazardLoss, growthRate, growthAllocation, honorNext, gateMatch, endingNext };
   if (typeof module !== 'undefined' && module.exports) { module.exports = API; return; }
 
   // ---------- browser side ----------
   const doc = root.document;
   if (root.__pcbot) return; // already running
-  const PC = (root.__pcbot = { version: '0.2.0', timers: [], logBuf: [], stats: {}, api: API });
+  const PC = (root.__pcbot = { version: '0.3.0', timers: [], logBuf: [], stats: {}, api: API });
   const $ = id => doc.getElementById(id);
   const vis = el => !!el && el.offsetParent !== null;
   const num = id => parseNum($(id) && $(id).textContent);
@@ -372,8 +439,11 @@
     PC.every('compute', PC.cfg.compute.tickMs, () => {
       const btn = $('btnQcompute'); if (!vis(btn) || !chips.length) return;
       const c = PC.cfg.compute, now = Date.now();
-      const cur = chips.map(e => +getComputedStyle(e).opacity);
-      const rising = cur.some((o, i) => o - prev[i] > c.minRise); prev = cur;
+      // the inline style holds the signed chip value (computed opacity clamps negatives to 0); the wave is slow
+      // (about 0.0005 per 5 ms), so a per-tick rise threshold never fires: click while the signed sum is positive
+      const cur = chips.map(e => parseFloat(e.style.opacity) || 0);
+      const sum = cur.reduce((a, b) => a + b, 0);
+      const rising = sum > (c.minSum || 0.05) || cur.some((o, i) => o - prev[i] > c.minRise); prev = cur;
       const gap = lastV > c.minPositive ? c.fastGapMs : c.probeGapMs;
       // a click with a negative chip sum subtracts ops; at -10,000 the game offers Quantum Temporal Reversion (a full reset):
       // never click while ops are low, so a run of negative clicks cannot drive them down
@@ -402,19 +472,30 @@
     if (click(id)) count('trustSpent');
   });
 
-  PC.every('projects', PC.cfg.projects.tickMs, () => {
-    const list = doc.querySelector('#projectListTop'); if (!list) return;
-    const buttons = [...list.querySelectorAll('button')].map(b => ({ el: b, name: projectName(b.innerText), disabled: b.disabled }));
-    const pick = pickProject(buttons, PC.cfg.projects.prio, PC.cfg.projects.avoid, HARD_NEVER);
-    if (pick) { pick.el.click(); count('projectsBought'); PC.log('project', { name: pick.name }); }
-  });
+  { const warned = new Set();
+    PC.every('projects', PC.cfg.projects.tickMs, () => {
+      const list = doc.querySelector('#projectListTop'); if (!list) return;
+      const buttons = [...list.querySelectorAll('button')].map(b => ({ el: b, name: projectName(b.innerText), disabled: b.disabled }));
+      const pick = pickProject(buttons, PC.cfg.projects.prio, PC.cfg.projects.avoid, HARD_NEVER);
+      if (pick) { pick.el.click(); count('projectsBought'); PC.log('project', { name: pick.name }); }
+      for (const m of nearMisses(buttons.map(b => b.name), PC.cfg.projects.prio)) {          // a priority entry that is probably a typo
+        const k = m.entry + '|' + m.near; if (!warned.has(k)) { warned.add(k); PC.log('prio-near-miss', m); }
+      }
+    });
+  }
 
-  PC.every('price', PC.cfg.price.tickMs, () => {
-    if (PC.stage() !== 1) return;
-    const s = { sold: bodyNum(/Avg\. Clips Sold per sec:\s*([\d,]+)/), prod: bodyNum(/Clips per Second:\s*([\d,]+)/), unsold: bodyNum(/Unsold Inventory:\s*([\d,]+)/) };
-    const a = priceDecision(s, PC.cfg.price);
-    if (a) { click(a === 'raise' ? 'btnRaisePrice' : 'btnLowerPrice'); count('price_' + a); PC.log('price', { act: a, ...s }); }
-  });
+  { let streak = 0, lastDir = null;
+    PC.every('price', PC.cfg.price.tickMs, () => {
+      if (PC.stage() !== 1) return;
+      const s = { sold: bodyNum(/Avg\. Clips Sold per sec:\s*([\d,]+)/), prod: bodyNum(/Clips per Second:\s*([\d,]+)/), unsold: num('unsoldClips') || bodyNum(/Unsold Inventory:\s*([\d,]+)/) };
+      const a = priceDecision(s, PC.cfg.price);
+      if (!a) { streak = 0; lastDir = null; return; }
+      streak = a === lastDir ? streak + 1 : 1; lastDir = a;
+      const k = priceSteps(streak, PC.cfg.price.maxSteps);
+      for (let i = 0; i < k; i++) click(a === 'raise' ? 'btnRaisePrice' : 'btnLowerPrice');
+      count('price_' + a); PC.log('price', { act: a, steps: k, ...s });
+    });
+  }
 
   { // tournaments: run continuously; after New Tournament read the payoff matrix, simulate the round robin, pick the strategy
     // with the highest expected Yomi (tourneyBestPick), then Run. The game reads the pick only at the end, so it is re-checked while running.
@@ -445,6 +526,18 @@
     });
   }
 
+  // investments (run 2: the strongest stage-1 money source, $6.6k -> $54M in minutes after a few engine upgrades).
+  // Read only the live totals: Cash = 'investmentBankroll', Stocks = 'secValue', Total = 'portValue'. The stock table below them can keep a
+  // stale row after the last sale. Withdraw takes only Cash; the engine sells stocks in lumps and re-buys at once, so cash has to be
+  // caught by polling (PC.withdrawTo).
+  PC.investTotal = () => ({ cash: num('investmentBankroll'), stocks: num('secValue'), total: num('portValue') || (num('investmentBankroll') + num('secValue')) });
+  PC.withdrawTo = async (targetFunds, maxMs) => {
+    const t0 = Date.now(), lim = Math.min(maxMs || 25000, 28000); let n = 0;
+    PC.hold = true;                                   // the invest module must not re-deposit meanwhile
+    try { while (Date.now() - t0 < lim && num('funds') < targetFunds) { if (num('investmentBankroll') > 0 && click('btnWithdraw')) n++; await new Promise(r => setTimeout(r, 20)); } }
+    finally { PC.hold = false; }
+    const r = { ok: num('funds') >= targetFunds, withdrawals: n, funds: num('funds'), ...PC.investTotal() }; PC.log('withdrawTo', r); return r;
+  };
   PC.every('invest', 1000, () => { // keep surplus funds deposited at the configured risk level
     if (!vis($('btnInvest')) || PC.hold) return;
     const c = PC.cfg.invest, sel = $('investStrat');
@@ -476,7 +569,8 @@
   PC.every('clippers', PC.cfg.clippers.tickMs, () => {
     if (PC.stage() !== 1) return;
     const megaBtn = $('btnMakeMegaClipper');
-    const s = { autoLevel: num('clipmakerLevel2'), autoCost: num('clipperCost'), megaCost: num('megaClipperCost'), megaVisible: vis(megaBtn), funds: num('funds') };
+    const hold = PC.cfg.modules.marketing ? marketingHold({ adCost: num('adCost'), revPerSec: num('avgRev') }, PC.cfg.marketing, PC.cfg.marketing) : 0;
+    const s = { autoLevel: num('clipmakerLevel2'), autoCost: num('clipperCost'), megaCost: num('megaClipperCost'), megaVisible: vis(megaBtn), funds: num('funds'), hold };
     const u = unitChoice(s, PC.cfg.clippers);
     if (u && click(u === 'mega' ? 'btnMakeMegaClipper' : 'btnMakeClipper')) count('clip_' + u);
   });
@@ -500,7 +594,9 @@
       const ids = ['btnFarmx100', 'btnFarmx10', 'btnMakeFarm', 'btnHarvesterx1000', 'btnHarvesterx100', 'btnHarvesterx10', 'btnMakeHarvester',
                    'btnWireDronex1000', 'btnWireDronex100', 'btnWireDronex10', 'btnMakeWireDrone', 'btnMakeFactory'];
       const afford = {}; ids.forEach(id => { afford[id] = en(id); });
-      const id = stage2Spend({ prod: s.prod, cons: s.cons, farms: big('farmLevel'), harvesters: s.harvesters, wireDrones: s.wireDrones, factories: s.factories, afford }, PC.cfg.stage2);
+      const t = doc.body.innerText, w = t.match(/Wire:\s*([\d.,]+(?: [a-z]+)?) inches/), cps = t.match(/Clips per Second:\s*([\d.,]+(?: [a-z]+)?)/);
+      const id = stage2Spend({ prod: s.prod, cons: s.cons, farms: big('farmLevel'), harvesters: s.harvesters, wireDrones: s.wireDrones, factories: s.factories, afford,
+        wire: w ? parseBig(w[1]) : null, cps: cps ? parseBig(cps[1]) : 0, matter: $('availableMatterDisplay') ? big('availableMatterDisplay') : null }, PC.cfg.stage2);
       if (id) { click(id); count('s2_' + id); }
       return;
     }
@@ -630,6 +726,28 @@
     return { ok: n > 0, clicks: n, backup };
   };
 
+  // the ending as one bounded call (pre-approved, each step through the gate with its own backup): the Emperor's messages, Reject,
+  // the seven Disassemble steps (ops >= 200k before Quantum Computing), then the last 100 clips. Call it again if it times out;
+  // it continues where it stopped. Never presses Accept.
+  PC.ending = async (maxMs, minOps) => {
+    const t0 = Date.now(), lim = Math.min(maxMs || 25000, 28000), done = [];
+    while (Date.now() - t0 < lim) {
+      const onScreen = [...doc.querySelectorAll('#projectListTop button')].map(b => ({ label: b.innerText, disabled: b.disabled }));
+      const step = endingNext(onScreen, num('operations'), minOps);
+      if (step) { const r = await PC.gate(step); done.push(step + (r.ok ? '' : ' (' + r.why + ')')); await new Promise(res => setTimeout(res, 1500)); continue; }
+      const left = ENDING.filter(s => onScreen.some(x => gateMatch(x.label, s)));
+      if (!left.length && /Paperclips:\s*29,999/.test(doc.body.innerText)) {        // dismantled: 100 clips short of 30 septendecillion
+        const r = await PC.gate('Make Paperclip', { times: 100, gapMs: 60 }); done.push('Make Paperclip x' + (r.clicks || 0)); break;
+      }
+      await new Promise(res => setTimeout(res, 500));
+    }
+    return { done, clips: (doc.body.innerText.match(/Paperclips:\s*([\d,]+)/) || [])[1], ops: num('operations') };
+  };
+
+  // heartbeat: every agent check calls __pcbot.beat(); the panel shows how long ago, red after heartbeat.warnMs.
+  // A player can see at a glance whether the agent is still watching (run 2: no loop was scheduled for the first ~15 minutes).
+  PC.beat = note => { PC._beat = Date.now(); if (note) PC.log('beat', { note: String(note).slice(0, 120) }); return PC._beat; };
+
   // Think burst: slider to `value` for at most `seconds` (bounded), then back; reports the gift points gained (processors + memory)
   PC.burst = async (seconds, value) => {
     const sl = $('slider'); if (!sl) return { ok: false, why: 'no slider' };
@@ -661,7 +779,7 @@
     const d = doc.createElement('div'); d.id = 'pcbot-panel';
     d.style.cssText = 'position:fixed;right:6px;bottom:6px;z-index:99999;background:#fff;border:1px solid #888;font:11px/1.3 sans-serif;padding:6px;max-width:260px;opacity:.92';
     const mods = Object.keys(PC.cfg.modules).filter(k => k !== 'status');
-    d.innerHTML = '<b>pcbot</b> <a href="#" id="pcbot-min">[min]</a><div id="pcbot-body">' +
+    d.innerHTML = '<b>pcbot</b> <a href="#" id="pcbot-min">[min]</a> <span id="pcbot-beat" style="padding:0 4px;border-radius:3px">agent: never checked in</span><div id="pcbot-body">' +
       mods.map(m => '<label style="display:block"><input type="checkbox" data-m="' + m + '"' + (PC.cfg.modules[m] ? ' checked' : '') + '> ' + m + '</label>').join('') +
       '<button id="pcbot-stop">stop all pcbot timers</button></div>';
     doc.body.appendChild(d);
@@ -670,5 +788,10 @@
     $('pcbot-min').addEventListener('click', e => { e.preventDefault(); const b = $('pcbot-body'); b.style.display = b.style.display === 'none' ? '' : 'none'; });
   }
   panel();
+  // heartbeat display: green while the agent checks in, red after heartbeat.warnMs without a check (no recurring loop, or the session stopped)
+  root.setInterval(() => { const e = $('pcbot-beat'); if (!e) return;
+    const age = PC._beat ? Date.now() - PC._beat : null, warn = (PC.cfg.heartbeat || { warnMs: 180000 }).warnMs;
+    e.textContent = age == null ? 'agent: never checked in' : 'agent seen ' + Math.round(age / 1000) + ' s ago';
+    e.style.background = age != null && age < warn ? '#cfc' : '#f99'; }, 1000);
   PC.log('started', { version: PC.version, stage: PC.stage() });
 })(typeof window !== 'undefined' ? window : globalThis);

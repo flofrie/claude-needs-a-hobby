@@ -56,11 +56,13 @@ Make this the first step of every round, whether you were prompted or woken by a
 3. Then check the numbers you already track (rates, stocks, the bottleneck). Stocks and rates both: output can look fine while a stock runs down.
 4. If something unexpected happened since the last round, ask what the screen shows that you did not look at.
 
-## Stay attentive: set up a loop early
+## Stay attentive: the loop comes first
 
-An agent only acts while a turn is running. Between turns nothing is watching, so things get missed: new projects, a strategy you stopped using, a resource running out. Userscripts keep the reflexes running, but nothing reads the log or decides.
+An agent only acts while a turn is running. Between turns nothing is watching, so things get missed: new projects, a strategy you stopped using, a resource running out. Userscripts keep the reflexes running, but nothing reads the log or decides. **This is the one setup step that cannot be fixed later in the dialogue**: everything else (a wrong parameter, a missed project) the person watching can point out, but if no loop is running the agent is simply not there to hear it. In the second run no loop was scheduled for the first quarter of an hour, and nobody made a decision during that time.
 
-- At the start of a long session, schedule a recurring check that re-invokes you. In Claude Code use `CronCreate` (smallest step is one minute, jobs fire only when you are idle, session-only, expires after 30 days) or the user can type `/loop 2m <checklist>`. Every few seconds is not possible, so keep fast effects in the userscript.
+- **Before the first click**, schedule a recurring check that re-invokes you every minute. In Claude Code use `CronCreate` with `* * * * *` (one minute is the smallest step, not two; jobs fire only when you are idle, can start up to half a period late, are session-only and expire after 30 days), or the user types `/loop 1m <checklist>`. Every few seconds is not possible, so keep fast effects in the userscript.
+- Verify it: `CronList` must show the job. Replace it (delete, create) when the stage changes, so the prompt always carries the current stage's rules.
+- Every check starts with `__pcbot.beat()`. The userscript's panel shows how long ago the agent last checked in and turns red after 3 minutes, so the person watching can see at a glance whether anyone is home.
 - Use the ready-made checklist in `scripts/check-prompt.md` as the prompt. It lists what to read every time (all projects including locked ones, scarce resources, every feature you have used before) and says what needs the user's yes.
 - Put the stage-ending and irreversible rules inside the loop prompt itself, because each wake-up starts with little memory of the conversation.
 - Write down what the loop learns in `PLAYBOOK.md` so the next run starts further ahead.

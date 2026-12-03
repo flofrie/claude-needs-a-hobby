@@ -1,6 +1,6 @@
 # Run log (chronological notes)
 
-Raw notes appended while playing one complete run, in the order things were learned, including wrong turns and corrections. The consolidated, organized version is `../PLAYBOOK.md`; read that first. Numbers here are from one run and depend on scale.
+Raw notes appended while playing, in the order things were learned (the first run, then a summary of the second run at the end), including wrong turns and corrections. The consolidated, organized version is `../PLAYBOOK.md`; read that first. Numbers here are from one run and depend on scale.
 
 
 ## Setup that worked
@@ -267,3 +267,40 @@ Raw notes appended while playing one complete run, in the order things were lear
 - The "Entertain the Swarm" (20,000 creativity) and "Synchronize the Swarm" (5,000 Yomi) buttons are harmless and changed nothing at the end. Backups taken before each step (`pc_backup_before_*` in localStorage).
 - The user chose Reject over Accept (new universe) because there was more to do in this universe and a restart can wait for a later run that uses what we learned.
 - Total run: stage 1 (price/demand, wire, trust, projects, investments, quantum compute), stage 2 (HypnoDrones, factories/drones/farms), stage 3 (probes, drifters, honor, Max Trust), the 100% exploration, the Emperor of Drift, and the dismantling.
+
+
+# Run 2 (speed run, about 2 h 22 by the game clock)
+
+Played with userscript 0.2.0, the strategy in STRATEGY.md and a one-minute check; the person watched and commented. Times are game messages or my clock (about 40 s behind the game's).
+
+## Stage 1 (1 h 12 20)
+- Opening: hand-clicking about 21 clips/s until MegaClippers; RevTracker at 2:45. Wire ran out once at 2,000 clips (cash reserve $5 too low; raised to $25).
+- No recurring check was scheduled until about minute 15; the modules kept running, but nothing was decided. The marketing module was off and its payback rule (120 s) too strict. Both fixed live after the person asked.
+- A manual price rule and the price module fought (2-6 cents). Lesson: one owner per resource.
+- Hypno Harmonics: demand x5, but the price module moved 1 cent per 10 s; raised 13 -> 38 cents by hand, income $21 -> $80/s.
+- Hadwiger Clip Diagrams was bought only because a pattern '^Hadwiger' was fixed to 'Hadwiger' ("The Hadwiger Problem"); output x3.
+- The compute clicker never clicked: its trigger needed a rise of 0.002 per 5 ms, the chip wave rises about 0.0005. Set minRise 0 live; 6,000 ops/s afterwards; code fixed.
+- Trust plan changed to processors 5 -> 14 when creativity (1.2/s) became the late resource. Overflow did not bank with 10 chips: peaks about cap + 12k.
+- The first deposit (engine level 0, high risk) lost 60%. After engine upgrades 1-4: $6.6k -> $243k in 164 s with income deposited; $1M for Hostile Takeover by withdrawing in lumps (Withdraw takes only the engine's cash).
+- A watcher triggered on a stale portfolio value and withdrew every later deposit within 50 ms; found when the person asked whether Deposit was broken. During a 7-minute browser disconnect the portfolio grew $3.9M -> $54M.
+- Full Monopoly by the projects module; four tokens at once (a pattern for "A Token" missed "Another Token"); price 1 -> 30 cents after the demand jump; spare $3M into 42 MegaClippers (sales were production-limited again).
+- HypnoDrones needed memory 58 (peaks just under 70k at 57). Trust 100 from the 196M milestone; Release with 41/59, 15.8k creativity, 193k Yomi.
+
+## Stage 2 (24 min)
+- The module spent the 184M clips on 10 drones; no clips for the first factory (100M), production 0. Disassemble All on harvesters (full refund) -> first factory.
+- Factories were the limit (wire piling); a small controller switched factoriesFirst by the wire stock.
+- Memory only from gifts: bursts at 200 gave 6, 7, 8, 10 points per gift (period about 60-90 s); Upgraded Factories 1:22, collision avoidance, Hyperspeed, alignment 1:28, Self-correcting Supply Chain 1:29:35 (clip spending paused to save 1 sextillion), Adversarial Cohesion (bought by the projects module, no gate backup).
+- The person suggested the middle slider; the source shows memory per second ~ slider^2 and drone output x(200 - slider)/100: middle when drones have slack, 200 when they are the limit.
+- Space Exploration: 4.5 octillion g of matter left against 5 octillion clips needed; factories refunded 3.1 octillion. A watcher meant to do it stripped c/l/i/p/s from "octillion clips" while parsing and never fired; done by hand; the projects module then bought Space Exploration (it was still in the list). 1:36:43.
+
+## Stage 3 (43 min)
+- 17 probe-trust points from 272k Yomi (the maximum, 20, shows as 0); Elliptic Hull; 1.9M probes launched in 22 s.
+- Growth 3.5% at Rep 10; drifters to 15% and battles cut it to 0-1%. Combat (needed memory 145 via gifts), OODA Loop (bought by hand: the list said "OODA Loop", the project is "The OODA Loop"): drifters 15% -> 3%.
+- Clips ran out twice when Factory/Harvester/Wire points were moved to Replication (population -2%/s); one point each restored 1e37 clips/s.
+- Battles: half are hindered (fleet cut to <= 175 ships); honor from battles about +6/s at Combat 4-5 and negative at 1-2. Honor from Monument (+50k, 2:00) and Threnodies.
+- Strategic Attachment before Max Trust (the new points cost 53k-74k Yomi each); Max Trust 2:07; growth 3.3 -> 4-5%/s with Rep 13-17; 30/30 points just before the end.
+- Growth breakdown at Rep 8: births 3.6, hazards 1.1, drift 0.3, battles 0.7-1.1 %/s. Speed -> Replication test: +0.1% growth, battle losses 0.40 -> 0.72%; reverted.
+- Explored share visible at 1e-12% (7e18 probes); 100% at 2:19:16 ("Universal Paperclips achieved").
+
+## Ending (about 2.5 min)
+- gate could not find the Emperor's message buttons (no price tag in the label); clicked by hand with backups: seven messages, Reject, seven Disassemble steps (ops 254k before; 200k before Quantum Computing), 100 x Make Paperclip -> exactly 30 septendecillion. Limerick (cont.) and a last Threnody were bought on the person's request (flavour, music).
