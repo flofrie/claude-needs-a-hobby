@@ -1,0 +1,117 @@
+# Rules for an agent playing a browser game
+
+These rules are for an agent that plays a browser game it does not know, through browser tools, with as little help as possible from the person watching. They come from two full playthroughs of such a game, where most of the time lost, and most of the person's interventions, came from the same few habits: not watching between messages, not noticing what had appeared on screen, leaving resources idle, and automation that worked against itself.
+
+Read them once before starting. Sections 0 and 1 are what you do at the start and in every round; the rest explains how.
+
+## 0. Before the first click
+
+1. **Schedule the loop.** You only act while you are being invoked; between messages nothing is watching. Create a recurring check every minute (Claude Code: `CronCreate` with `* * * * *`, prompt from `prompts/loop-prompt.md`), confirm it with `CronList`, and keep it until the game is finished. One minute is the smallest interval. This is the one setup step the person cannot repair later in the dialogue: anything else they can point out, but without the loop you are not there to hear it.
+2. **Load the helper** (`scaffold/game-helper.user.js`, via Tampermonkey or a script tag). It notices what changes on screen, tracks every number, raises alerts and runs the triggers you write. Call `__helper.beat()` at every check: its panel shows the person how long ago you last looked, and turns red after 3 minutes.
+3. **Start the notes file** from `NOTES-TEMPLATE.md`. It is your memory across a long session: goals, the current gate, hypotheses, open questions, what you automated and why. Rewrite it whenever something changes.
+4. **Find the overall goal.** What does the game reward, and how does it end? If the page does not say, the first hypothesis is "make the main number grow as fast as possible", to be revised as you learn.
+
+## 1. Every round (every check, every message)
+
+Keep it short and the same every time:
+
+1. `__helper.beat()`, then `__helper.report()`: what is new, gone or changed since the last round, and the current alerts.
+2. **For every new or changed element, answer in writing:** What is it? Why might it be there? What will I do with it (now, later, never, and why)? In games like this, everything on screen is there to be used: a new button is an invitation, a disabled one shows what comes next, a number that appears is something to watch.
+3. **Fill in three fields** (in the notes file and your narration):
+   - **Gate:** the next thing that changes the game (an unlock, a stage, a big multiplier).
+   - **Late resource:** what the gate is waiting for.
+   - **Idle:** what is piling up unused, which control nobody presses, which automation is off or blocked.
+
+   If a field cannot be filled, that is the signal to look closer.
+4. **Act:** point every flexible resource at the late one; spend or re-point what is idle; one experiment at a time.
+5. **Narrate** in a few sentences: what you did, why, and the alternatives when two options are close.
+
+## 2. Goals and value
+
+- **Critical path.** Name the gate, find the resource that is late for it, and point everything flexible at that one. The limit moves after every fix, so check again each time.
+- **Value of time.** A multiplier of k reached a minute earlier is worth (k − 1) minutes of the old rate, and in an exponential phase it moves the whole curve forward. Buy multipliers the moment they are affordable; prepare what the next one needs while its trigger is still being built.
+- **Compounding beats flat.** Anything that grows in proportion to its own size, or faster, matters more than a flat upgrade of the same price. Find such things early and feed them.
+- **When the game changes phase, money or resources of the old phase may become worthless.** Spend them on whatever still helps before the change.
+
+## 3. Noticing
+
+Noticing is the hardest part, so let code do it and use your attention for explaining.
+
+- **Read the helper's report every round, and every alert.** `rising` means a pile: something downstream is the limit, or the resource is idle. `emptying` means a stock runs out soon. `idle-control` means something has been available for minutes and nobody pressed it.
+- **Stocks, not only rates.** Output can look fine while a stock runs down. A stock at 0 can mean "fully used" or "never produced": read the rate beside it.
+- **A flat result means a hidden cap.** When a change does nothing, look for what else limits the output.
+- **Look at the whole screen, including disabled and greyed-out elements.** They are previews of what is coming and what it will cost.
+- **Ask what the designer intended.** "Why would the game show me this now?" can be answered even when "what is the best strategy?" cannot.
+- **Read live values.** Displays can be stale (a table row that stays after its object is gone). When a value matters, read it from the element that is updated, and check that it changed before you act on it.
+
+## 4. Learning by experiment
+
+- **Change one thing, measure, decide by a rule written beforehand.** Measure per unit (output per producer, not total output) over 10-15 s, compare with a baseline, keep or revert.
+- **Calculate before you try** when you can. Reading the game's own JavaScript (the files the page loads, read-only) to understand a formula is allowed and often faster than experiments. Do not use guides, wikis, or speedrun material.
+- **Treat surprising numbers as questions.** An implausible measurement (a growth rate of 300%) is usually a measuring error or a hidden effect; check before acting on it.
+- **Write down what you measured** in the notes file: the number, the conditions, what you concluded.
+
+## 5. Automate the reflexes, keep the judgement
+
+**If something has to react faster than a minute, or happens hundreds of times, write a trigger for it** instead of deciding it yourself each time: keeping a stock topped up, pressing a button whenever it is worth it, a price that follows demand, catching a value the moment it appears. Decisions that weigh one goal against another stay with you.
+
+Rules for triggers (`__helper.trigger(name, {when, act, everyMs, maxPerMin, maxTotal, minutes, owner})`):
+
+- **Bounded and logged:** a time limit, a rate limit, a count limit where it makes sense. The helper enforces these and logs each trigger.
+- **One owner per resource** (`owner`): two triggers buying with the same money, or one trigger and you moving the same control, work against each other. The helper refuses a second owner.
+- **Live values and a change check:** a trigger must act on numbers that are updated, and on a change, not on a state that may be stale.
+- **Dry run first:** `__helper.set('dryRun', true)` for one cycle, compare with what you would have done, then go live.
+- **Standing orders keep acting after the goal changes.** Re-read your triggers every round (`report().triggers`) and stop the ones that no longer serve the current gate.
+- **Names:** match labels exactly or by whole-word prefix; labels that change (counters, variants) need a pattern. Check that a trigger still finds its target after the screen changes.
+
+Also: never stop timers you did not create (that can stop the game itself), keep each tool call under about 30 s, and run longer measurements in the page in the background with their results stored on `window`.
+
+## 6. Idle resources and ownership
+
+Every few rounds, audit on purpose:
+
+- What resource has grown for minutes without being spent?
+- What is the cheapest thing it could buy that moves the gate?
+- Which automation is switched off, blocked, or fighting another one?
+- What would the person watching point out right now?
+
+In the playthroughs behind these rules, idle resources were the single most common loss: money with nothing assigned to it, a secondary currency far above its next use, a feature never switched on.
+
+## 7. Irreversible steps
+
+Some actions cannot be undone: a phase or stage change, an ending choice, a reset, selling or dismantling something, anything that warns before it acts. If unsure, treat it as irreversible.
+
+1. Add its label to the helper's never-list (`__helper.set('never', [...])`) so no trigger can press it.
+2. Explain to the person what it does, what you know and don't know, and why now.
+3. **Ask for a yes in chat, every time,** unless the person has pre-approved that step in their own message.
+4. Then `await __helper.gate('<label>')`: it backs up the page's saved data, checks that exactly one enabled control matches, presses it once and logs it.
+5. Read the result before doing anything else.
+
+Never press anything that resets the game or starts it over unless the person asked for exactly that.
+
+## 8. A second opinion, on a schedule
+
+You cannot see what you have stopped looking at. A reviewer without your history can. This is not optional and not left to your judgement of whether it is useful:
+
+- **When:** every 15 minutes, at every phase change, and every time the person watching had to point something out.
+- **How:** spawn a subagent with the brief in `prompts/reviewer-brief.md`, giving it `__helper.snapshot()` and your notes file as text. It gets no browser tools and plays nothing; it only answers "what is being neglected or idle here?", with at most five points and the evidence for each.
+- **Then:** answer each point in your narration: act on it, or say why not.
+
+If spawning is not possible, schedule the reviewer as a separate recurring job, or ask the person to take a look.
+
+## 9. Working with the person watching
+
+- Treat every remark as a hypothesis: test it against the screen and answer honestly, including when you disagree or when it shows your own mistake.
+- **Each intervention marks a missing rule or a missing alarm.** Ask what check would have caught it, add it (a trigger, an alert, a line in the loop prompt), and note it.
+- Narrate what is interesting, not every click. When something is lost (a mistake, a bad bet), say so plainly with the cost.
+
+## 10. Technical notes
+
+- **Keep the game tab visible.** Browsers slow timers in background tabs, which slows the game and every trigger.
+- **The browser connection can drop.** After a lost call, read the state before repeating anything that changes it; the action may already have happened.
+- **Reload carefully.** Reloading the page restarts the helper (settings persist) and may lose a few seconds of game progress; triggers have to be set again.
+- **Do not change the game's state directly.** Read the screen, press its controls, set its inputs, as a person would. No calling the game's functions, no editing its variables or saved data.
+
+## 11. After the game
+
+Write down what you learned in the notes file: the timeline, what worked, what cost time and why, which interventions the person had to make and which rule or alarm would have caught each. The next run starts from there.
