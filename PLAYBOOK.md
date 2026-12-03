@@ -110,7 +110,7 @@ Clip rate during stage 3 in this run: about 3e33 per second (factory-capped) -> 
 - **Factory boost:** `scripts/factory-boost.js`.
 - **Think test:** `scripts/swarm-slider.js` (`thinkTest`).
 - **Exploration ETA:** `ln(100/explored)/growth`.
-- **Recurring check:** `scripts/check-prompt.md`.
+- **Recurring check:** `prompts/loop-prompt.md`.
 
 ## 7. Mistakes, with what they cost
 
@@ -137,7 +137,7 @@ Clip rate during stage 3 in this run: about 3e33 per second (factory-capped) -> 
 - Put one free point on Factory (with the guard) as soon as a wire stock builds.
 - Start Think early and moderate while drones exceed need; check clips per probe each round. Get Processors only as far as creativity-priced projects exist.
 - Plan honor and Yomi together: both gate Max Trust and the Threnode series; win tournaments (matrix-aware pick) instead of placing second.
-- Keep a loop running (`scripts/check-prompt.md`) so nothing waits for a prompt, and cancel it before the ending.
+- Keep a loop running (`prompts/loop-prompt.md`) so nothing waits for a prompt, and cancel it before the ending.
 - Take a backup before every irreversible step.
 
 ## 9. Not verified

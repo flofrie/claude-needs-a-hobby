@@ -5,21 +5,26 @@ An agent only acts while a turn is running; between turns nothing watches the ga
 - `CronCreate` with cron `* * * * *` (one minute is the smallest step; it fires only while the session is idle and can start up to half a period late; session-only; expires after 30 days), or the user types `/loop 1m <prompt>`.
 - Confirm with `CronList`. At each stage change, `CronDelete` the job and create it again with that stage's section, so every wake-up carries the current rules.
 - Every check starts with `__pcbot.beat()`: the userscript panel shows how long ago that was and turns red after 3 minutes.
-- Replace `<TAB_ID>`. The strategy is `STRATEGY.md`.
+- Replace `<TAB_ID>`. The strategy is `STRATEGY.md`; the generic rules behind this prompt are `RULES.md` (the same on the `generic-rules` branch).
+- Keep a notes file from `NOTES-TEMPLATE.md` (one line per check, see step 3) and spawn the reviewer from `prompts/reviewer-brief.md` on schedule (step 6).
 
 ## Common part
 
 ```
-Game check (Universal Paperclips, tab <TAB_ID>; if invalid call tabs_context_mcp). First: __pcbot.beat(). Calls under 30 s, no unbounded loops.
+Game check (Universal Paperclips, tab <TAB_ID>; if invalid call tabs_context_mcp). First: __pcbot.beat() and __helper.beat(). Calls under 30 s, no unbounded loops.
 Speed run by the game clock, with short narration for the user (interesting choices and close alternatives, not every click). Strategy: STRATEGY.md.
 Irreversible steps only through `await __pcbot.gate('<name>')` or `await __pcbot.ending()` (backup first): Release the HypnoDrones, Space Exploration,
 Adversarial Cohesion, the Emperor messages, Reject, every Disassemble step, the last 100 clips. Never: Quantum Temporal Reversion, Accept. Only read the screen and press buttons.
-0) What is new or changed on screen (projects, buttons, messages): act or not.
+0) What is new or changed on screen (__helper.report(): new, available, alerts, ended triggers; projects, buttons, messages): act or not.
 1) Name the CURRENT GATE and its late resource; point flexible resources at it. Keep __pcbot.cfg.projects.prio to the next intended purchases; read __pcbot.logBuf for 'prio-near-miss'.
 2) What is IDLE: money with nothing to buy, Yomi above the next need, creativity piling up, a module that should be on, a watcher that should be off? Spend or re-point it.
-3) Modules on for this stage, no repeating errors in __pcbot.logBuf. Only one owner per resource (no manual price changes while the price module runs, one slider controller at a time).
-4) Stocks and rates, not only output: the stock that piles up or runs out names the limit. One change at a time, measure 10-15 s, keep or revert.
-5) Narrate in 2-5 sentences. Abort/revert: output down >50% for >30 s, a stock running out, a repeating module error -> undo the last change, say so.
+   Buying: payback = cost / gain per second, within the time you will benefit; something unknown: probe cheaply, measure, then decide, and never stop a working purchase stream for it; shared money: one priority order with reserves.
+3) One line in the notes: HH:MM | Gate: ... | Late: ... | Idle: ... | Next: ...
+4) Modules on for this stage, no repeating errors in __pcbot.logBuf. Only one owner per resource (no manual price changes while the price module runs, one slider controller at a time).
+   Any new watcher or reflex: __helper.trigger / __helper.once (time limit, log, owner, pool + keep for shared money), never a bare setInterval in the console.
+5) Stocks and rates, not only output: the stock that piles up or runs out names the limit. One change at a time, measure 10-15 s, keep or revert.
+6) Reviewer due (first at ~5 min, then every 15 min, at each stage change, after every remark by the person)? Spawn it with prompts/reviewer-brief.md, pasting __helper.snapshot(), __pcbot.status() and the notes text; answer each point.
+7) Narrate in 2-5 sentences. Abort/revert: output down >50% for >30 s, a stock running out, a repeating module error -> undo the last change, say so.
 ```
 
 ## Stage 1 additions

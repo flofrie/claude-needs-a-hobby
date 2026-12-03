@@ -6,15 +6,17 @@ Sources: the game's public JavaScript (main.js, projects.js, combat.js; read-onl
 
 ## 0. Before the first click: the loop
 
-Schedule the one-minute check (`scripts/check-prompt.md`, `CronCreate` with `* * * * *`), confirm it with `CronList`, and start every check with `__pcbot.beat()`. The userscript runs the reflexes, but only the loop makes decisions: in run 2 nothing was decided for the first quarter of an hour because no loop was running, and later every gap in attention (an idle module, money sitting unspent, a watcher blocking deposits) was found by the person watching rather than by the agent. Swap the prompt at each stage change.
+Schedule the one-minute check (`prompts/loop-prompt.md`, `CronCreate` with `* * * * *`), confirm it with `CronList`, and start every check with `__pcbot.beat()`. The userscript runs the reflexes, but only the loop makes decisions: in run 2 nothing was decided for the first quarter of an hour because no loop was running, and later every gap in attention (an idle module, money sitting unspent, a watcher blocking deposits) was found by the person watching rather than by the agent. Swap the prompt at each stage change.
+
+Two more habits from [RULES.md](RULES.md), both tried by fresh agents in the trial runs on the `generic-rules` branch: **one line in a notes file per check** (`time | Gate | Late | Idle | Next`, template `NOTES-TEMPLATE.md`), which keeps the thread across long sessions and context compressions; and **a scheduled reviewer** (`prompts/reviewer-brief.md`): a subagent without browser access gets the snapshots and the notes, first after about 5 minutes, then every 15 minutes, at each stage change and after every remark by the person, and names what is neglected. In run 2 the person watching did that job.
 
 ## 1. How to think about it
 
 1. **Critical path first.** Each stage ends at a gate that needs a bundle of resources. Every round: name the gate, find the resource that is late for it, and point every flexible resource at that one.
-2. **Value of time.** A multiplier of k reached Δt earlier is worth Δt × (k − 1) of the old rate, and in an exponential phase it moves the whole curve forward. Buy multipliers the moment they are affordable; stock what the next one needs while its trigger is still being built.
+2. **Value of time.** A multiplier of k reached Δt earlier is worth Δt × (k − 1) of the old rate, and in an exponential phase it moves the whole curve forward. Buy a multiplier whose effect you know the moment it is affordable; stock what the next one needs while its trigger is still being built. **Something whose effect you do not know: probe it cheaply, measure, then decide; never stop a working purchase stream to save for it** (both trial players lost minutes pausing AutoClippers for an unmeasured marketing level).
 3. **Quadratic and accumulating multipliers beat flat ones.** Self-correcting Supply Chain, Adversarial Cohesion, Momentum and space replication decide the timeline; the flat ×100 and ×1000 upgrades are steps toward their triggers.
 4. **Idle resources are the most common loss.** Money with nothing to buy, Yomi above the next need, creativity piling up, a module switched off: each round, ask what is sitting unused and what it could buy.
-5. **One resource, one owner.** Two buyers for the same money (clippers and marketing), two controllers for one slider, a priority list and a saved target: decide which one owns it.
+5. **One resource, one owner, one priority order.** Two buyers for the same money (clippers and marketing, MegaClippers and tokens), two controllers for one slider, a priority list and a saved target: decide which one owns it, and where several uses share one pool, write down their order and the reserve each leaves for the ones above it (helper triggers: `pool` and `keep`). Compare uses by payback (cost ÷ gain per second) within the time you will benefit.
 6. **Narrate the chains** and name the alternatives when two options are close.
 
 ## 2. The engines (measured in run 2 where marked)
@@ -88,15 +90,15 @@ Where run 2 lost time (estimates): the clicker that did not click (about 1 minut
 2. **Momentum lost to one power shortfall.** Farms first; supply ≥ demand after every purchase.
 3. **Quantum Temporal Reversion** at −10,000 ops: on the never-buy list; the clicker never clicks below 100 ops and only while the chip sum is positive.
 4. **Priority-list names.** Plain names now tolerate "The …", "A/Another …" and a trailing counter; anything else needs `{re: '…'}`. The projects module logs `prio-near-miss` when an entry looks like a typo for a visible project.
-5. **Watchers acting on stale numbers** (run 2: a stale portfolio value triggered a withdraw loop). Read live fields (`__pcbot.investTotal()`), check that a value changed before acting, and give every watcher a time limit and a log.
+5. **Watchers acting on stale numbers** (run 2: a stale portfolio value triggered a withdraw loop; a parser bug kept another from ever firing). Read live fields (`__pcbot.investTotal()`, `__helper.val()`), check that a value changed before acting, and write every watcher as a helper trigger (`__helper.trigger` / `__helper.once`: time limit, per-trigger log, owner check, first firing dry), never as a bare `setInterval` in the console.
 6. **Background-tab throttling:** keep the game tab visible.
 7. **Clips running out in stage 3:** production points stay; `clipGuard` warns.
 
 ## 9. The run protocol
 
-**Start:** the loop (section 0); `__pcbot.startClock()`; stage-1 modules: wire, compute, trust `prefer 'plan'` with `plan [[5,1],[5,10],[14,16],[14,25],[41,59]]`, projects (priority list = the next purchases), price, clippers, marketing, tournaments `smartPick`, investUp (with a Yomi reserve for the next trust project), invest once the engine has a few levels.
+**Start:** the loop (section 0); the notes file; load the helper (`scaffold/game-helper.user.js`) next to the userscript and mute the numbers it should not alert on (the clip counter, permanent controls the modules own); `__pcbot.startClock()`; stage-1 modules: wire, compute, trust `prefer 'plan'` with `plan [[5,1],[5,10],[14,16],[14,25],[41,59]]`, projects (priority list = the next purchases), price, clippers, marketing, tournaments `smartPick`, investUp (with a Yomi reserve for the next trust project), invest once the engine has a few levels.
 
-**Every round:** `__pcbot.beat()`; what is new on screen; the current gate and its late resource; what is idle; act; narrate where it is interesting.
+**Every round:** `__pcbot.beat()` and `__helper.beat()`; `__helper.report()` and what is new on screen; the notes line (gate, late resource, idle, next); act; narrate where it is interesting. The reviewer on schedule.
 
 **Gates:** every irreversible step through `await __pcbot.gate('<name>')` or `await __pcbot.ending()` (backup, one matching button, logged).
 
@@ -115,5 +117,8 @@ Where run 2 lost time (estimates): the clicker that did not click (about 1 minut
 | `__pcbot.seReady()` | what Space Exploration still lacks |
 | `__s3.sliderByWire()`, `__s3.thinkUntil(mem)` | stage-2 slider: think in the drones' slack; burst at 200 to a memory target |
 | `__s3.clipGuard()`, `__s3.breakdown()`, `__s3.honorLoop()` | stage 3: clip stock vs slider; where growth goes; Max Trust → points → Replication |
+| `__helper.report()`, `__helper.snapshot()` | the generic helper: new / available / gone elements, alerts (piles, stocks running out, unused controls), ended triggers; a text snapshot for the reviewer |
+| `__helper.trigger(name, {when, act, owner, pool, keep, minutes})`, `__helper.once(target)` | any new watcher or reflex: bounded, logged, owner-checked, shared money with reserves; press once when available |
+| `__helper.saveFor('#id', target)`, `__helper.mute(key)` | saving on purpose without a "pile" alert; silence an understood alert |
 | `__pcbot.api.growthAllocation(points, {elliptic, speed, nav, combat, fac, harv, wire})` | the stage-3 dial split |
 | `__pcbot.stopAll()`, `__s3.stopAll()` | stop the script's / the helpers' own timers only |

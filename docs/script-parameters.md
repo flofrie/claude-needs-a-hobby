@@ -70,6 +70,7 @@ All modules press buttons through one `click()` that honours `__pcbot.set('dryRu
 | ending | `PC.ending(maxMs, minOps 200000)` | the gate could not see labels without a price tag | one step per gate call, ops guard before Quantum Computing, never Accept |
 | heartbeat | `PC.beat()`, `heartbeat.warnMs 180000` | no loop for the first quarter of an hour | panel shows the age of the last check, red after 3 min |
 | helpers (`scripts/stage3-helpers.js`) | `sliderByWire(3, 20)`, `thinkUntil(mem)`, `clipGuard()`, `breakdown(ms)`, `honorLoop('Rep')` | the controllers written live in run 2 | each is a registered interval with a time limit and a log; `__s3.stopAll()` |
+| generic helper (`scaffold/game-helper.user.js`) | `trigger(name, {when, act, everyMs, maxPerMin, maxTotal, minutes 120, owner, pool, keep, dryFirst true})`, `once(target)`, `saveFor(key, target)`, `mute(key)` | the console watchers of run 2 (three of them buggy) and two trial runs | time and count limits, first firing dry, per-trigger log, owner lists may not overlap, shared pools act only above their keep |
 
 ## Stop points that earned their place
 

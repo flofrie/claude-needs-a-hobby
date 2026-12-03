@@ -8,7 +8,7 @@ See https://www.decisionproblem.com/paperclips for a wonderfully addictive take 
 
 The agent plays the game in the browser and narrates what it does and why; the user watches and can ask questions or make suggestions at any time (try a different price, what does that button do, why are you not using X). The agent treats each of those as a hypothesis to test against data and answers honestly, including when it disagrees or finds it made a mistake.
 
-**The one thing that must be set up is the loop.** The agent only acts while it is being invoked, so it schedules a recurring check every minute before the first click (`scripts/check-prompt.md`). Everything else can be corrected in the dialogue; without the loop the agent is simply not there between messages. The userscript's panel shows how long ago the agent last checked in and turns red after 3 minutes.
+**The one thing that must be set up is the loop.** The agent only acts while it is being invoked, so it schedules a recurring check every minute before the first click (`prompts/loop-prompt.md`). Everything else can be corrected in the dialogue; without the loop the agent is simply not there between messages. The userscript's panel shows how long ago the agent last checked in and turns red after 3 minutes.
 
 ## What came of it
 
@@ -22,6 +22,12 @@ Two complete runs, from the first paperclip to the last: all three stages, 100% 
 | 30 septendecillion | ~5 h 30 | ~2 h 22 |
 
 In the first run the user's hints carried much of the play. In the second, the agent followed `STRATEGY.md` and decided almost everything itself; the user's remarks still found several losses (a module switched off, money left idle, a watcher blocking deposits, thinking for memory in stage 2). Each of those is now fixed in the userscript 0.3.0 and the helper controllers, so **a third run should need little user intervention: with the loop running, the agent is basically able to play by itself**, and the user can watch, ask and enjoy the narration. The lessons, with numbers and mistakes, are in `PLAYBOOK.md`; the route is `STRATEGY.md`.
+
+## The generic branch and the trial runs
+
+The branch [`generic-rules`](https://github.com/flofrie/claude-needs-a-hobby/tree/generic-rules) contains only the transferable part: `RULES.md`, the loop and reviewer prompts, a notes template and a helper userscript that knows nothing about the game. It deliberately explains nothing about Paperclips. Fresh agents with no knowledge of the game played short trials with it (Sonnet, 12 minutes, 19,900 clips; Fable, 15 minutes, 34,200 clips, with a model of the game's numbers it measured and checked itself), and their reports shaped versions 1.1 and 1.2 of the rules and the helper.
+
+This branch uses the same `RULES.md` and helper as a generic layer under the game-specific strategy and userscript: the scheduled reviewer, the one-line notes per check, buying rules for unknown effects and shared money, and helper triggers instead of hand-written console watchers.
 
 ## Technically
 
@@ -40,7 +46,8 @@ The intended split is two layers. This script is the fast layer: reflex triggers
 1. Install Tampermonkey in Chrome. Recent Chrome versions may require turning on "Allow User Scripts" for the extension (or Developer mode) on `chrome://extensions` before userscripts run.
 2. Start the local file server: `tools/serve.sh` (serves this folder at http://127.0.0.1:8765/).
 3. Open http://127.0.0.1:8765/paperclips.user.js in Chrome. Tampermonkey offers to install it. Alternatively, create a new script in the Tampermonkey dashboard and paste the file contents.
-4. Open the game. A small "pcbot" panel appears at the bottom right, and the console prints `[pcbot] {...}` lines.
+4. Install the generic helper the same way from http://127.0.0.1:8765/scaffold/game-helper.user.js (`window.__helper`; it runs next to the userscript without conflicts).
+5. Open the game. A small "pcbot" panel and a "helper" panel appear at the bottom right, and the console prints `[pcbot] {...}` and `[helper] {...}` lines.
 
 For testing without Tampermonkey, an agent can load the file into the page with a script tag pointing at the local server (this is how it was tested).
 
@@ -94,7 +101,7 @@ Project names are cut at the first " (" and matched case-insensitively; a leadin
 
 ## Tests
 
-`node tests/test.js` runs 30 tests of the pure decision functions (project matching, near misses and the never-buy list, the tournament simulator and computed pick, price thresholds and steps, wire, clippers and the marketing hold, trust waypoints, stage-two purchasing with the first factory and the wire switch, the stage-three allocation, honor order, the gate label check including labels without a price, the ending order, the number parser).
+`node tests/helper-test.js` runs the 12 tests of the generic helper. `node tests/test.js` runs 30 tests of the pure decision functions (project matching, near misses and the never-buy list, the tournament simulator and computed pick, price thresholds and steps, wire, clippers and the marketing hold, trust waypoints, stage-two purchasing with the first factory and the wire switch, the stage-three allocation, honor order, the gate label check including labels without a price, the ending order, the number parser).
 
 Run 2 played the 0.2.0 modules live through all stages (wire, compute, trust, projects, price, clippers, marketing, tournaments, investUp, invest, stage2). The 0.3.0 changes and the controllers in `scripts/stage3-helpers.js` were written from what run 2 did by hand in the console; they are unit-tested or syntax-checked but not yet played as a whole. `units` has not been played live.
 
@@ -109,13 +116,17 @@ Run 2 played the 0.2.0 modules live through all stages (wire, compute, trust, pr
 
 - `paperclips.user.js`: the userscript 0.3.0 (modules, heartbeat, gate and ending, investment helpers, never-buy list).
 - `tests/test.js`: unit tests for the decision functions.
-- `tools/serve.sh`: local server for installing or loading the script.
+- `scaffold/game-helper.user.js`, `tests/helper-test.js`: the game-agnostic helper (the same as on `generic-rules`) and its tests.
+- `tools/serve.sh`: local server for installing or loading the scripts.
 - `SKILL.md`: the skill entry point (how to start, the method, what is where).
-- `AGENT_BRIEFING.md`: working rules for an agent that plays an unfamiliar game: the loop first, looking at the screen, testing, bottlenecks, safe scripts, generic lessons.
+- `RULES.md`: the generic rules (the same on both branches): before the first click, every round, goals, noticing, experiments, automation, idle resources, irreversible steps, the scheduled reviewer.
+- `AGENT_BRIEFING.md`: the lessons behind the rules, with the concrete cases from both runs and the trials.
+- `NOTES-TEMPLATE.md`: the notes file the agent keeps during a run.
 - `STRATEGY.md`: the route, measured in run 2: the loop, the engines, stage-by-stage order, the ending, the timeline of both runs, risks, run protocol, commands.
 - `PLAYBOOK.md`: Universal Paperclips, organized: the route, rules that held in every stage, stage-by-stage numbers, the ending, recipes, mistakes, and what the second run changed.
 - `docs/dynamics.md`: the causal map (what depends on what) for each stage.
 - `docs/script-parameters.md`: how to choose parameters and stop points for scripts, module by module, with the experiment protocol.
 - `docs/run-log.md`: the chronological notes behind the playbook, for both runs.
-- `scripts/check-prompt.md`: the loop: how to schedule it and the prompt (common part and per-stage additions).
+- `prompts/loop-prompt.md`: the loop: how to schedule it and the prompt (common part and per-stage additions).
+- `prompts/reviewer-brief.md`: the brief for the scheduled reviewer subagent.
 - `scripts/stage3-helpers.js`: stage 2/3 controllers and probe helpers. `scripts/factory-boost.js`, `scripts/tournament-log.js`, `scripts/swarm-slider.js`, `scripts/tournament-collector.js`: older console helpers and recorders.
