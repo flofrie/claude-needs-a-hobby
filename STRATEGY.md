@@ -1,12 +1,14 @@
 # Strategy: Universal Paperclips, unassisted and fast
 
+*This is the optimized mode (see `SKILL.md`). For the discovery mode, do not read on: go to `DISCOVERY.md`.*
+
 The route from the first clip to the last paperclip, as fast as possible by the game clock, with the agent narrating what it does and why. It was first derived from the game source and the first run (about 5.5 hours with frequent hints), then played in a second run: **30 septendecillion clips in about 2 h 22**. This version folds in what the second run measured and where it went wrong, so a third run should need very little help from the person watching.
 
 Sources: the game's public JavaScript (main.js, projects.js, combat.js; read-only), both runs' measurements ([PLAYBOOK.md](PLAYBOOK.md), [docs/run-log.md](docs/run-log.md)), and simulations of the clicker, the tournaments and the probe formulas. The game loop runs every 10 ms; every rate below is per second.
 
 ## 0. Before the first click: the loop
 
-Schedule the one-minute check (`prompts/loop-prompt.md`, `CronCreate` with `* * * * *`), confirm it with `CronList`, and start every check with `__pcbot.beat()`. The userscript runs the reflexes, but only the loop makes decisions: in run 2 nothing was decided for the first quarter of an hour because no loop was running, and later every gap in attention (an idle module, money sitting unspent, a watcher blocking deposits) was found by the person watching rather than by the agent. Swap the prompt at each stage change.
+Schedule the one-minute check (`prompts/loop-prompt-paperclips.md`, `CronCreate` with `* * * * *`), confirm it with `CronList`, and start every check with `__pcbot.beat()`. The userscript runs the reflexes, but only the loop makes decisions: in run 2 nothing was decided for the first quarter of an hour because no loop was running, and later every gap in attention (an idle module, money sitting unspent, a watcher blocking deposits) was found by the person watching rather than by the agent. Swap the prompt at each stage change.
 
 Two more habits from [RULES.md](RULES.md), both tried by fresh agents in the trial runs on the `generic-rules` branch: **one line in a notes file per check** (`time | Gate | Late | Idle | Next`, template `NOTES-TEMPLATE.md`), which keeps the thread across long sessions and context compressions; and **a scheduled reviewer** (`prompts/reviewer-brief.md`): a subagent without browser access gets the snapshots and the notes, first after about 5 minutes, then every 15 minutes, at each stage change and after every remark by the person, and names what is neglected. In run 2 the person watching did that job.
 

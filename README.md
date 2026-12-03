@@ -4,11 +4,20 @@ Every AI needs a hobby. Some take up chess; some learn to paint. Others discover
 
 See https://www.decisionproblem.com/paperclips for a wonderfully addictive take on the concept of a [Paperclip Maximiser](https://en.wikipedia.org/wiki/Instrumental_convergence). Finally, Claude can play it, too!
 
+## Two ways to play
+
+The skill (`SKILL.md`) makes the agent settle the mode before anything else, and ask you if you have not said:
+
+1. **Optimized:** with everything learned in two complete runs: the strategy, measured numbers, a game-specific userscript and controllers. Expect a fast run with good narration and few interventions.
+2. **Discovery:** the agent learns the game from scratch, with only generic rules and a helper that knows nothing about the game. The interest is in how well it learns by itself.
+
+**If you (or your agent) want the discovery mode, stop reading here and go to [DISCOVERY.md](DISCOVERY.md).** Everything below describes the game and the solution in detail.
+
 ## How it works: the agent plays, the user watches
 
 The agent plays the game in the browser and narrates what it does and why; the user watches and can ask questions or make suggestions at any time (try a different price, what does that button do, why are you not using X). The agent treats each of those as a hypothesis to test against data and answers honestly, including when it disagrees or finds it made a mistake.
 
-**The one thing that must be set up is the loop.** The agent only acts while it is being invoked, so it schedules a recurring check every minute before the first click (`prompts/loop-prompt.md`). Everything else can be corrected in the dialogue; without the loop the agent is simply not there between messages. The userscript's panel shows how long ago the agent last checked in and turns red after 3 minutes.
+**The one thing that must be set up is the loop.** The agent only acts while it is being invoked, so it schedules a recurring check every minute before the first click (`prompts/loop-prompt-paperclips.md` in the optimized mode, `prompts/loop-prompt.md` in the discovery mode). Everything else can be corrected in the dialogue; without the loop the agent is simply not there between messages. The userscript's panel shows how long ago the agent last checked in and turns red after 3 minutes.
 
 ## What came of it
 
@@ -27,7 +36,7 @@ In the first run the user's hints carried much of the play. In the second, the a
 
 The branch [`generic-rules`](https://github.com/flofrie/claude-needs-a-hobby/tree/generic-rules) contains only the transferable part: `RULES.md`, the loop and reviewer prompts, a notes template and a helper userscript that knows nothing about the game. It deliberately explains nothing about Paperclips. Fresh agents with no knowledge of the game played short trials with it (Sonnet, 12 minutes, 19,900 clips; Fable, 15 minutes, 34,200 clips, with a model of the game's numbers it measured and checked itself), and their reports shaped versions 1.1 and 1.2 of the rules and the helper.
 
-This branch uses the same `RULES.md` and helper as a generic layer under the game-specific strategy and userscript: the scheduled reviewer, the one-line notes per check, buying rules for unknown effects and shared money, and helper triggers instead of hand-written console watchers.
+The same material is on this branch as the discovery mode (`DISCOVERY.md`, `RULES.md`, `prompts/loop-prompt.md`, `prompts/reviewer-brief.md`, `NOTES-TEMPLATE.md`, the helper), so you do not need to switch branches to play it. The optimized mode uses `RULES.md` and the helper as a generic layer under the game-specific strategy and userscript: the scheduled reviewer, the one-line notes per check, buying rules for unknown effects and shared money, and helper triggers instead of hand-written console watchers.
 
 ## Technically
 
@@ -118,7 +127,7 @@ Run 2 played the 0.2.0 modules live through all stages (wire, compute, trust, pr
 - `tests/test.js`: unit tests for the decision functions.
 - `scaffold/game-helper.user.js`, `tests/helper-test.js`: the game-agnostic helper (the same as on `generic-rules`) and its tests.
 - `tools/serve.sh`: local server for installing or loading the scripts.
-- `SKILL.md`: the skill entry point (how to start, the method, what is where).
+- `SKILL.md`: the skill entry point: the choice of mode first, then what each mode reads.
 - `RULES.md`: the generic rules (the same on both branches): before the first click, every round, goals, noticing, experiments, automation, idle resources, irreversible steps, the scheduled reviewer.
 - `AGENT_BRIEFING.md`: the lessons behind the rules, with the concrete cases from both runs and the trials.
 - `NOTES-TEMPLATE.md`: the notes file the agent keeps during a run.
@@ -127,6 +136,8 @@ Run 2 played the 0.2.0 modules live through all stages (wire, compute, trust, pr
 - `docs/dynamics.md`: the causal map (what depends on what) for each stage.
 - `docs/script-parameters.md`: how to choose parameters and stop points for scripts, module by module, with the experiment protocol.
 - `docs/run-log.md`: the chronological notes behind the playbook, for both runs.
-- `prompts/loop-prompt.md`: the loop: how to schedule it and the prompt (common part and per-stage additions).
+- `DISCOVERY.md`: the entry for the discovery mode, with its spoiler fence and setup.
+- `prompts/loop-prompt.md`: the generic loop prompt (discovery mode; the same as on `generic-rules`).
+- `prompts/loop-prompt-paperclips.md`: the loop for the optimized mode: how to schedule it and the prompt (common part and per-stage additions).
 - `prompts/reviewer-brief.md`: the brief for the scheduled reviewer subagent.
 - `scripts/stage3-helpers.js`: stage 2/3 controllers and probe helpers. `scripts/factory-boost.js`, `scripts/tournament-log.js`, `scripts/swarm-slider.js`, `scripts/tournament-collector.js`: older console helpers and recorders.

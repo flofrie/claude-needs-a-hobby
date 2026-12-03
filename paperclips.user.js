@@ -17,7 +17,7 @@
  *  - Actions that cannot be undone (stage release, Space Exploration, Adversarial Cohesion, the endgame messages and choice, Disassemble
  *    steps) are listed in HARD_NEVER and are never clicked by a module. They run only through an explicit call, PC.gate(name) or
  *    PC.ending(), which backs up the save first and presses exactly one matching button. Accept and Quantum Temporal Reversion never.
- *  - The agent that drives this script must check in on a recurring loop (one-minute check, see prompts/loop-prompt.md) and call
+ *  - The agent that drives this script must check in on a recurring loop (one-minute check, see prompts/loop-prompt-paperclips.md) and call
  *    PC.beat() each time; the panel shows how long ago that was (red after 3 minutes).
  *
  * Tuning: everything that depends on scale lives in the config (PC.cfg). Change it live with
