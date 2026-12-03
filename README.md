@@ -42,21 +42,23 @@ It only reads the page and presses on-screen controls; it never calls the game's
 | Call | What it does |
 |---|---|
 | `beat(note)` | heartbeat; the panel shows its age |
-| `report()` | new, gone and changed elements since the last report, current alerts, triggers, errors |
+| `report()` | new, gone and changed elements since the last report, new alerts (each reported once while it lasts), triggers that ended or end soon, errors |
 | `inventory()`, `snapshot()` | every visible control and number with its trend; a compact text version for the reviewer |
+| `val(key)`, `text(key)` | the live value (or raw text) of a number on screen, for use inside triggers |
 | `seriesOf(key)`, `rate(key, sec)` | a number's recent history and its change per second |
-| `trigger(name, {when, act, everyMs, maxPerMin, maxTotal, minutes, owner})` | a bounded, logged reflex; refuses a second owner for the same resource |
+| `mute(keyOrLabel, minutes)`, `unmute(...)` | silence alerts about a number or control that are understood (the score rising, a control used only now and then) |
+| `trigger(name, {when, act, everyMs, maxPerMin, maxTotal, minutes, owner, pool, keep})` | a bounded, logged reflex (default lifetime 2 hours); one trigger per `owner`; triggers spending a shared `pool` act only while it stays above their `keep` |
 | `untrigger(name)`, `triggers()` | stop one; list them |
 | `click(target)` | press one control by `#id` or label; refuses the never-list; honours dry run |
 | `gate(label, {times})` | an irreversible step: backup, exactly one enabled match, one press, logged |
 | `set('never', [...])`, `set('dryRun', true)` | labels nothing automatic may press; log instead of press |
 | `backup(label)`, `backups()`, `stopAll()`, `logBuf` | save copy, list, stop the helper's own timers, the log |
 
-Alerts: `rising` (a number rose in most steps for 2 minutes: a pile, or an idle resource), `emptying` (a number reaches 0 within a minute at its current rate), `idle-control` (a control has been available for 2 minutes and nobody pressed it). Thresholds are in `DEFAULTS` at the top of the file.
+Alerts: `rising` (a number rose in most steps for 2 minutes: a pile, or an idle resource), `emptying` (a number falls steadily and reaches 0 within a minute), `idle-control` (a control has been available for 2 minutes and nobody pressed it). Muted numbers and controls raise none. Thresholds are in `DEFAULTS` at the top of the file.
 
 ## Tests
 
-`node tests/test.js` runs the unit tests of the helper's pure functions (number parsing, label matching, the never-list, the screen diff, trends and alerts). The browser side was checked once on the live game page: report, inventory, snapshot, heartbeat, the never-list, trigger limits and ownership, and the gate's dry run.
+`node tests/test.js` runs the unit tests of the helper's pure functions (number parsing, label matching, the never-list, the screen diff, trends, alerts with muting and steady declines, the pool budget). The browser side was checked on the live game page (report, inventory, snapshot, heartbeat, the never-list, trigger limits and ownership, the gate's dry run), and version 1.0 was used in a 12-minute trial by a fresh agent with no knowledge of the game; version 1.1 answers its findings: noisy alerts, triggers that ended silently, several triggers draining one resource, a missing live-value reader, and a per-round routine too heavy when many elements appear at once.
 
 ## Files
 

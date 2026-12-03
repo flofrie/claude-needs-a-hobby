@@ -67,4 +67,24 @@ t('alerts: a pile, a stock about to run out, a control nobody presses (never-lis
   assert.ok(!h.alerts(s, c, now).some(x => x.key === 'button:Upgrade'));
 });
 
+t('1.1: muted numbers and controls raise no alerts; an oscillating number is not "emptying"', () => {
+  const c = Object.assign({}, h.DEFAULTS, { mute: ['#score', 'Lower'] });
+  const now = 130000;
+  const rise = Array.from({ length: 131 }, (_, i) => ({ t: i * 1000, v: 1000 + i * 10 }));
+  const s = { series: { '#score': rise }, labels: { '#score': 'score', 'button:Lower': 'Lower' }, enabledSince: { 'button:Lower': 0 }, lastClicked: {} };
+  assert.deepStrictEqual(h.alerts(s, c, now), []);
+  // a value that swings up and down but happens to end lower: not a steady decline
+  const swing = Array.from({ length: 21 }, (_, i) => ({ t: 110000 + i * 1000, v: i % 2 ? 40 : 60 - i }));
+  assert.ok(!h.alerts({ series: { '#price': swing }, labels: {}, enabledSince: {}, lastClicked: {} }, h.DEFAULTS, now).some(a => a.type === 'emptying'));
+  const fall = Array.from({ length: 21 }, (_, i) => ({ t: 110000 + i * 1000, v: 400 - i * 10 }));
+  assert.ok(h.alerts({ series: { '#stock': fall }, labels: {}, enabledSince: {}, lastClicked: {} }, h.DEFAULTS, now).some(a => a.type === 'emptying'));
+});
+
+t('1.1: budgetOk lets a trigger spend from a shared pool only above what it must keep', () => {
+  assert.strictEqual(h.budgetOk(100, 25), true);
+  assert.strictEqual(h.budgetOk(20, 25), false);
+  assert.strictEqual(h.budgetOk(null, 0), false);
+  assert.strictEqual(h.budgetOk(5, undefined), true);
+});
+
 console.log('\n' + n + ' tests passed');

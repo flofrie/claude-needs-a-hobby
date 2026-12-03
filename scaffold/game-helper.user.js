@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Game helper (read + click only)
 // @namespace    local.game.helper
-// @version      1.0.0
+// @version      1.1.0
 // @description  Game-agnostic scaffold for an agent playing a browser game: notices what appears and changes on screen, tracks numbers and trends, raises alerts, keeps a heartbeat, and runs bounded triggers the agent defines. Reads visible state and presses on-screen buttons only.
 // @match        https://www.decisionproblem.com/paperclips/*
 // @run-at       document-idle
@@ -16,12 +16,15 @@
  *  - Labels on the never-list are refused by click(), triggers and gate(). Irreversible steps go through gate() only, after the user's yes.
  *
  * What it gives the agent (all under window.__helper):
- *   report()        what is new, gone or changed since the last report, plus current alerts   <- read this every check
+ *   report()        what is new, gone or changed since the last report, NEW alerts (each alert is reported once until it
+ *                   clears), triggers that ended or end soon   <- read this every check
  *   beat(note)      heartbeat; the panel shows its age (red after 3 min)
- *   snapshot()      compact text of the whole screen for a reviewer
+ *   snapshot()      compact text of the whole screen for a reviewer (all current alerts)
  *   inventory()     every visible control and number, with trends
- *   series(key)     a number's recent history; rate(key, sec) its change per second
- *   trigger(name, spec) / untrigger(name) / triggers()   bounded, logged reflexes
+ *   val(key)        live value of a number on screen ('#id' or 'id'); text(key) its raw text  <- use these in triggers
+ *   seriesOf(key)   a number's recent history; rate(key, sec) its change per second
+ *   mute(keyOrLabel, minutes) / unmute(...)   silence alerts about one number or control (e.g. the main score, a permanent control)
+ *   trigger(name, spec) / untrigger(name) / triggers()   bounded, logged reflexes; spec.pool + spec.keep share one resource safely
  *   click(target)   press one control by id or label (refuses the never-list; honours dryRun)
  *   gate(target)    irreversible step: backup, exactly one enabled match, one press, logged
  *   backup(label), set(path, value), every(name, ms, fn), stopAll(), logBuf
@@ -36,6 +39,9 @@
     emptyEtaAlertSec: 60,        // a number that will reach 0 within this many seconds at its current rate
     idleButtonAlertSec: 120,     // a control enabled this long without anyone pressing it
     heartbeatWarnMs: 180000,     // panel turns red when the agent has not checked in for this long
+    steadyShare: 0.7,            // 'emptying' only when the number fell in at least this share of steps (not an oscillation)
+    triggerMinutes: 120,         // default trigger lifetime; report() warns 2 minutes before a trigger ends and when it has ended
+    mute: [],                    // keys or labels whose alerts are silenced (the agent adds the main score, permanent controls ...)
     never: [],                   // labels (strings: whole-word prefix) or {re: '...'} that nothing automatic may press
     dryRun: false                // true: click/trigger/gate log what they would press and press nothing
   };
@@ -90,32 +96,37 @@
              etaZeroSec: rate < 0 && b.v > 0 ? b.v / -rate : null };
   }
   // alerts from the tracked state: piles, things about to run out, controls nobody uses
+  function muted(key, label, c) { return (c.mute || []).some(m => m === key || (label && matchLabel(label, m))); }
   function alerts(s, c, now) {
     const out = [];
     for (const [key, ser] of Object.entries(s.series || {})) {
       const lab = (s.labels && s.labels[key]) || key;
+      if (muted(key, lab, c)) continue;
       const tr = trend(ser, c.risingAlertSec, now);
       if (tr && tr.spanSec >= c.risingAlertSec * 0.9 && tr.upShare >= 0.8 && tr.rel != null && tr.rel > 0.05)
         out.push({ type: 'rising', key, label: lab, text: lab + ' has risen for ' + Math.round(tr.spanSec) + ' s: a pile? Is something downstream the limit, or is this resource idle?' });
       const sh = trend(ser, 20, now);
-      if (sh && sh.etaZeroSec != null && sh.etaZeroSec < c.emptyEtaAlertSec)
+      if (sh && sh.etaZeroSec != null && sh.etaZeroSec < c.emptyEtaAlertSec && sh.downShare >= (c.steadyShare || 0.7))
         out.push({ type: 'emptying', key, label: lab, text: lab + ' reaches 0 in about ' + Math.round(sh.etaZeroSec) + ' s at its current rate' });
     }
     for (const [key, since] of Object.entries(s.enabledSince || {})) {
       const last = (s.lastClicked || {})[key] || 0, idle = (now - Math.max(since, last)) / 1000;
-      if (idle >= c.idleButtonAlertSec && !onList((s.labels || {})[key] || key, c.never))
+      if (idle >= c.idleButtonAlertSec && !onList((s.labels || {})[key] || key, c.never) && !muted(key, (s.labels || {})[key], c))
         out.push({ type: 'idle-control', key, label: (s.labels || {})[key] || key, text: '"' + ((s.labels || {})[key] || key) + '" has been available for ' + Math.round(idle) + ' s and nobody pressed it: what does it do, and why is it there?' });
     }
     return out;
   }
 
-  const API = { DEFAULTS, WORDS, parseBig, isNumericText, labelOf, matchLabel, onList, diff, trend, alerts };
+  // a trigger that spends from a shared pool may act only while the pool stays above what it must keep for others
+  function budgetOk(poolValue, keep) { return poolValue != null && isFinite(poolValue) && poolValue > (keep || 0); }
+
+  const API = { DEFAULTS, WORDS, parseBig, isNumericText, labelOf, matchLabel, onList, muted, diff, trend, alerts, budgetOk };
   if (typeof module !== 'undefined' && module.exports) { module.exports = API; return; }
 
   // ---------- browser side ----------
   if (root.__helper && root.__helper.stopAll) root.__helper.stopAll();
   const doc = root.document, $ = id => doc.getElementById(id);
-  const H = (root.__helper = { version: '1.0.0', api: API, timers: [], logBuf: [], events: [], series: {}, labels: {}, enabledSince: {}, lastClicked: {}, _triggers: {} });
+  const H = (root.__helper = { version: '1.1.0', api: API, timers: [], logBuf: [], events: [], series: {}, labels: {}, enabledSince: {}, lastClicked: {}, _triggers: {} });
   const load = () => { try { return JSON.parse(root.localStorage.getItem('gh_cfg') || '{}'); } catch (e) { return {}; } };
   H.cfg = Object.assign({}, DEFAULTS, load());
   H.set = (path, value) => { const parts = path.split('.'); let o = H.cfg; while (parts.length > 1) { const p = parts.shift(); o[p] = o[p] || {}; o = o[p]; } o[parts[0]] = value;
@@ -164,17 +175,28 @@
   // remember what anybody (agent, trigger or person) pressed, so the idle-control alert only names untouched controls
   doc.addEventListener('click', e => { const el = e.target && e.target.closest && e.target.closest('button, [role=button], input[type=button], input[type=submit]'); if (el) H.lastClicked[keyOf(el)] = Date.now(); }, true);
 
-  H.series = H.series || {};
+  const elOf = key => $(String(key).replace(/^#/, ''));
+  H.text = key => { const el = elOf(key); return el ? (el.textContent || '').trim() : null; };
+  H.val = key => { const t = H.text(key); return t == null ? null : parseBig(t); };
+  H.mute = (keyOrLabel, minutes) => { const m = (H.cfg.mute || []).filter(x => x !== keyOrLabel).concat([keyOrLabel]); H.set('mute', m);
+    if (minutes) root.setTimeout(() => H.unmute(keyOrLabel), minutes * 60000); return m; };
+  H.unmute = keyOrLabel => H.set('mute', (H.cfg.mute || []).filter(x => x !== keyOrLabel)).mute;
   H.seriesOf = key => (H.series[key] || []).slice();
   H.rate = (key, sec) => { const tr = trend(H.series[key] || [], sec || 30); return tr ? tr.rate : null; };
   H.alerts = () => alerts({ series: H.series, labels: H.labels, enabledSince: H.enabledSince, lastClicked: H.lastClicked }, H.cfg, Date.now());
 
-  let reportedUpTo = 0;
+  // each alert is reported once while it lasts; when it clears and comes back it is reported again (snapshot() shows all current ones)
+  let reportedUpTo = 0, shownAlerts = new Set();
   H.report = () => {
     const ev = H.events.slice(reportedUpTo); reportedUpTo = H.events.length;
     const beatAge = H._beat ? Math.round((Date.now() - H._beat) / 1000) : null;
+    const now = H.alerts(), ids = new Set(now.map(a => a.type + '|' + a.key));
+    const fresh = now.filter(a => !shownAlerts.has(a.type + '|' + a.key)); shownAlerts = ids;
+    const trig = H.triggers();
     return { newOnScreen: ev.filter(e => e.ev === 'new'), gone: ev.filter(e => e.ev === 'gone'), changed: ev.filter(e => e.ev === 'changed'),
-             alerts: H.alerts(), triggers: H.triggers(), errors: H.logBuf.filter(l => l.kind === 'error').slice(-3), secondsSinceLastBeat: beatAge };
+             alerts: fresh, ongoingAlerts: now.length - fresh.length,
+             triggersEnded: ev.filter(e => e.ev === 'trigger-ended'), triggersEndingSoon: trig.filter(t => t.minutesLeft <= 2),
+             triggers: trig, errors: H.logBuf.filter(l => l.kind === 'error').slice(-3), secondsSinceLastBeat: beatAge };
   };
   H.inventory = () => Object.entries(last).map(([k, x]) => {
     const tr = x.kind === 'number' ? trend(H.series[k] || [], 60) : null;
@@ -186,7 +208,8 @@
     lines.push('CONTROLS: ' + inv.filter(x => x.kind !== 'number').map(x => x.label + (x.enabled ? '' : ' [off]')).join(' | '));
     lines.push('NUMBERS: ' + inv.filter(x => x.kind === 'number').map(x => x.key + '=' + x.value + (x.perSec ? ' (' + x.perSec + '/s)' : '')).join(', '));
     lines.push('ALERTS: ' + H.alerts().map(a => a.text).join(' / '));
-    lines.push('TRIGGERS: ' + H.triggers().map(t => t.name + (t.owner ? ' owns ' + t.owner : '') + ' fired ' + t.fired).join(', '));
+    lines.push('TRIGGERS: ' + H.triggers().map(t => t.name + (t.owner ? ' owns ' + t.owner : '') + (t.pool ? ' spends ' + t.pool : '') + ' fired ' + t.fired + ', ' + t.minutesLeft + ' min left').join(', '));
+    lines.push('MUTED: ' + JSON.stringify(H.cfg.mute || []));
     lines.push('NEVER: ' + JSON.stringify(H.cfg.never));
     return lines.join('\n').slice(0, 8000);
   };
@@ -202,25 +225,30 @@
     el.click(); return { ok: true, label };
   };
 
-  // bounded, logged reflex. spec: { everyMs, when: () => bool, act: () => any, maxPerMin = 60, maxTotal = Infinity, minutes = 30, owner }
-  // owner names the resource the trigger spends (one owner per resource: a second trigger for the same owner is refused)
+  // bounded, logged reflex. spec: { everyMs, when: () => bool, act: () => any, maxPerMin = 60, maxTotal = Infinity, minutes = cfg.triggerMinutes,
+  //   owner, pool, keep }
+  // owner: the control or job this trigger is responsible for (a second trigger with the same owner is refused).
+  // pool + keep: the shared resource it spends ('#id' of a number) and how much it must leave for others (a number or a function);
+  //   the trigger acts only while val(pool) > keep. Several triggers may spend from one pool; give each a keep that reflects the priority order.
   H.trigger = (name, spec) => {
-    const s = Object.assign({ everyMs: 1000, maxPerMin: 60, maxTotal: Infinity, minutes: 30 }, spec || {});
+    const s = Object.assign({ everyMs: 1000, maxPerMin: 60, maxTotal: Infinity, minutes: H.cfg.triggerMinutes || 120 }, spec || {});
     if (typeof s.when !== 'function' || typeof s.act !== 'function') return { ok: false, why: 'need when() and act()' };
     if (s.owner) { const other = Object.values(H._triggers).find(t => t.owner === s.owner && t.name !== name); if (other) return { ok: false, why: 'resource ' + s.owner + ' is owned by ' + other.name }; }
     H.untrigger(name);
-    const t = { name, owner: s.owner, fired: 0, recent: [], started: Date.now(), until: Date.now() + s.minutes * 60000 };
+    const t = { name, owner: s.owner, pool: s.pool, fired: 0, recent: [], started: Date.now(), until: Date.now() + s.minutes * 60000 };
     t.id = root.setInterval(() => {
       const now = Date.now();
-      if (now > t.until || t.fired >= s.maxTotal) { H.untrigger(name); H.log('trigger-end', { name, fired: t.fired, why: now > t.until ? 'time limit' : 'count limit' }); return; }
+      if (now > t.until || t.fired >= s.maxTotal) { const why = now > t.until ? 'time limit' : 'count limit'; H.untrigger(name);
+        H.log('trigger-end', { name, fired: t.fired, why }); H.events.push({ t: new Date().toISOString().slice(11, 19), ev: 'trigger-ended', name, fired: t.fired, why }); return; }
       t.recent = t.recent.filter(x => now - x < 60000); if (t.recent.length >= s.maxPerMin) return;
-      try { if (!s.when()) return; if (H.cfg.dryRun) { H.log('dry', { trigger: name }); return; } const r = s.act(); t.fired++; t.recent.push(now); if (t.fired <= 3 || t.fired % 50 === 0) H.log('trigger', { name, fired: t.fired, result: r }); }
+      try { if (s.pool && !budgetOk(H.val(s.pool), typeof s.keep === 'function' ? s.keep() : s.keep)) return;
+        if (!s.when()) return; if (H.cfg.dryRun) { H.log('dry', { trigger: name }); return; } const r = s.act(); t.fired++; t.recent.push(now); if (t.fired <= 3 || t.fired % 50 === 0) H.log('trigger', { name, fired: t.fired, result: r }); }
       catch (e) { H.log('error', { trigger: name, msg: String(e && e.message || e) }); }
     }, s.everyMs);
     H._triggers[name] = t; H.timers.push({ name: 'trigger:' + name, id: t.id }); return { ok: true, name, until: new Date(t.until).toISOString().slice(11, 19) };
   };
   H.untrigger = name => { const t = H._triggers[name]; if (!t) return false; root.clearInterval(t.id); delete H._triggers[name]; H.timers = H.timers.filter(x => x.id !== t.id); return true; };
-  H.triggers = () => Object.values(H._triggers).map(t => ({ name: t.name, owner: t.owner, fired: t.fired, minutesLeft: Math.round((t.until - Date.now()) / 60000) }));
+  H.triggers = () => Object.values(H._triggers).map(t => ({ name: t.name, owner: t.owner, pool: t.pool, fired: t.fired, minutesLeft: Math.round((t.until - Date.now()) / 60000) }));
 
   // backup: copy every localStorage key of the page (except this helper's own gh_* keys) under one new key
   H.backup = label => { const bk = {}; Object.keys(root.localStorage).filter(k => !/^gh_/.test(k)).forEach(k => { bk[k] = root.localStorage.getItem(k); });

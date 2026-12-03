@@ -11,18 +11,24 @@ Read them once before starting. Sections 0 and 1 are what you do at the start an
 3. **Start the notes file** from `NOTES-TEMPLATE.md`. It is your memory across a long session: goals, the current gate, hypotheses, open questions, what you automated and why. Rewrite it whenever something changes.
 4. **Find the overall goal.** What does the game reward, and how does it end? If the page does not say, the first hypothesis is "make the main number grow as fast as possible", to be revised as you learn.
 
+If you cannot schedule a loop (for example when you run as a subagent), work in rounds of about one minute yourself, and give every trigger a lifetime that covers the whole session.
+
 ## 1. Every round (every check, every message)
 
 Keep it short and the same every time:
 
 1. `__helper.beat()`, then `__helper.report()`: what is new, gone or changed since the last round, and the current alerts.
-2. **For every new or changed element, answer in writing:** What is it? Why might it be there? What will I do with it (now, later, never, and why)? In games like this, everything on screen is there to be used: a new button is an invitation, a disabled one shows what comes next, a number that appears is something to watch.
-3. **Fill in three fields** (in the notes file and your narration):
-   - **Gate:** the next thing that changes the game (an unlock, a stage, a big multiplier).
-   - **Late resource:** what the gate is waiting for.
-   - **Idle:** what is piling up unused, which control nobody presses, which automation is off or blocked.
+2. **For every new or changed element, answer in writing:** What is it? Why might it be there? What will I do with it (now, later, never, and why)? In games like this, everything on screen is there to be used: a new button is an invitation, a disabled one shows what comes next, a number that appears is something to watch. When many elements appear at once (a new section), group them: one line for the section, then the ones you act on first; the rest go to the open questions in the notes.
+3. **Write one line** into the notes file (and say it in your narration):
 
-   If a field cannot be filled, that is the signal to look closer.
+   `HH:MM | Gate: … | Late: … | Idle: … | Next: …`
+
+   - **Gate:** the next thing that changes the game (an unlock, a phase, a big multiplier).
+   - **Late:** the resource the gate is waiting for.
+   - **Idle:** what is piling up unused, which control nobody presses, which automation is off, blocked or has ended.
+   - **Next:** what you do about it this round.
+
+   If a field cannot be filled, that is the signal to look closer. A line that stays the same for several rounds is a signal too.
 4. **Act:** point every flexible resource at the late one; spend or re-point what is idle; one experiment at a time.
 5. **Narrate** in a few sentences: what you did, why, and the alternatives when two options are close.
 
@@ -30,6 +36,8 @@ Keep it short and the same every time:
 
 - **Critical path.** Name the gate, find the resource that is late for it, and point everything flexible at that one. The limit moves after every fix, so check again each time.
 - **Value of time.** A multiplier of k reached a minute earlier is worth (k − 1) minutes of the old rate, and in an exponential phase it moves the whole curve forward. Buy multipliers the moment they are affordable; prepare what the next one needs while its trigger is still being built.
+- **Payback before buying.** For anything that costs a resource and returns one, estimate cost ÷ gain per second. Compare options by it, prefer the shortest payback that moves the gate, and re-check when prices or rates change by a lot.
+- **One pool, a priority order.** When several uses draw on the same resource, decide their order and what each must leave for the ones above it (a reserve), and write it in the notes. Without an order the cheapest or fastest use takes everything, and something essential runs dry.
 - **Compounding beats flat.** Anything that grows in proportion to its own size, or faster, matters more than a flat upgrade of the same price. Find such things early and feed them.
 - **When the game changes phase, money or resources of the old phase may become worthless.** Spend them on whatever still helps before the change.
 
@@ -37,7 +45,9 @@ Keep it short and the same every time:
 
 Noticing is the hardest part, so let code do it and use your attention for explaining.
 
-- **Read the helper's report every round, and every alert.** `rising` means a pile: something downstream is the limit, or the resource is idle. `emptying` means a stock runs out soon. `idle-control` means something has been available for minutes and nobody pressed it.
+- **Read the helper's report every round, and every alert.** `rising` means a pile: something downstream is the limit, or the resource is idle. `emptying` means a stock is falling steadily and runs out soon. `idle-control` means something has been available for minutes and nobody pressed it. Each alert is reported once while it lasts; `snapshot()` shows all current ones.
+- **Know which numbers are the score.** The main counter, or anything that is meant to grow forever, rises all the time; that is not a pile. Decide which numbers are the score, the stocks and the prices, write it in the notes, and `__helper.mute()` alerts that you have understood and that carry no information (the score rising, a control you use only now and then). Un-mute when the situation changes.
+- **A pile of your own product is a signal too:** you make more than can be used, so the limit is on the side that consumes it, or there is a cap.
 - **Stocks, not only rates.** Output can look fine while a stock runs down. A stock at 0 can mean "fully used" or "never produced": read the rate beside it.
 - **A flat result means a hidden cap.** When a change does nothing, look for what else limits the output.
 - **Look at the whole screen, including disabled and greyed-out elements.** They are previews of what is coming and what it will cost.
@@ -50,16 +60,18 @@ Noticing is the hardest part, so let code do it and use your attention for expla
 - **Calculate before you try** when you can. Reading the game's own JavaScript (the files the page loads, read-only) to understand a formula is allowed and often faster than experiments. Do not use guides, wikis, or speedrun material.
 - **Treat surprising numbers as questions.** An implausible measurement (a growth rate of 300%) is usually a measuring error or a hidden effect; check before acting on it.
 - **Write down what you measured** in the notes file: the number, the conditions, what you concluded.
+- **Measuring while triggers run:** triggers spend and produce during your measurement window. Either note which triggers were active, or pause the ones that touch the measured numbers for the window.
 
 ## 5. Automate the reflexes, keep the judgement
 
-**If something has to react faster than a minute, or happens hundreds of times, write a trigger for it** instead of deciding it yourself each time: keeping a stock topped up, pressing a button whenever it is worth it, a price that follows demand, catching a value the moment it appears. Decisions that weigh one goal against another stay with you.
+**If something has to react faster than a minute, or happens hundreds of times, write a trigger for it** instead of deciding it yourself each time: keeping a stock topped up, pressing a button whenever it is worth it, a setting that has to follow another number, catching a value the moment it appears. Decisions that weigh one goal against another stay with you.
 
-Rules for triggers (`__helper.trigger(name, {when, act, everyMs, maxPerMin, maxTotal, minutes, owner})`):
+Rules for triggers (`__helper.trigger(name, {when, act, everyMs, maxPerMin, maxTotal, minutes, owner, pool, keep})`):
 
-- **Bounded and logged:** a time limit, a rate limit, a count limit where it makes sense. The helper enforces these and logs each trigger.
-- **One owner per resource** (`owner`): two triggers buying with the same money, or one trigger and you moving the same control, work against each other. The helper refuses a second owner.
-- **Live values and a change check:** a trigger must act on numbers that are updated, and on a change, not on a state that may be stale.
+- **Bounded and logged:** a time limit, a rate limit, a count limit where it makes sense. The helper enforces these and logs each trigger. `report()` lists triggers that have ended and those ending within 2 minutes: renew or replace them, or say why not. A trigger that ends silently leaves its job undone.
+- **One owner per job** (`owner`): one trigger per control or task; you and a trigger must not move the same control. The helper refuses a second owner.
+- **Shared pools need reserves** (`pool`, `keep`): triggers that spend the same resource name it as `pool` (the number's `#id`) and each gets a `keep`, what it must leave for the uses above it in the priority order. The helper only lets a trigger act while the pool is above its `keep`. Without this, the trigger that fires most often starves the others.
+- **Live values and a change check:** read numbers with `__helper.val('#id')` inside `when` and `act`, act on a change, not on a state that may be stale.
 - **Dry run first:** `__helper.set('dryRun', true)` for one cycle, compare with what you would have done, then go live.
 - **Standing orders keep acting after the goal changes.** Re-read your triggers every round (`report().triggers`) and stop the ones that no longer serve the current gate.
 - **Names:** match labels exactly or by whole-word prefix; labels that change (counters, variants) need a pattern. Check that a trigger still finds its target after the screen changes.
@@ -79,7 +91,7 @@ In the playthroughs behind these rules, idle resources were the single most comm
 
 ## 7. Irreversible steps
 
-Some actions cannot be undone: a phase or stage change, an ending choice, a reset, selling or dismantling something, anything that warns before it acts. If unsure, treat it as irreversible.
+Some actions cannot be undone: a phase or stage change, an ending choice, a reset, giving up or dismantling something, anything that warns before it acts. If unsure, treat it as irreversible.
 
 1. Add its label to the helper's never-list (`__helper.set('never', [...])`) so no trigger can press it.
 2. Explain to the person what it does, what you know and don't know, and why now.
